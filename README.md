@@ -51,6 +51,20 @@ A 15-minute breakout can occur during a daily downtrend. When comparing signals,
 2. **Check positioning.** Compare price and open interest for the same perpetual contract over that window. An increase in open interest means more contracts were open. It does not tell you whether buyers or sellers initiated them.
 3. **Put the news in order.** Ask AITRA which BTC headlines appeared during that window. Compare publication times with the first large candle. A headline published hours later may help explain the reaction that followed.
 
+## Wallet membership and research access
+
+Open **Account Center** to see your membership and your remaining Assistant research allowance. Connect your wallet and sign the sign-in message. AITRA checks the eligible NFT collections on chain, lists the badges the wallet holds and applies the highest eligible tier. Signing in requires no transaction or token approval.
+
+| Membership NFT | Daily Assistant research allowance |
+| --- | ---: |
+| Pioneer | 30 |
+| Advocate | 100 |
+| Builder | Unlimited |
+
+Use **Refresh access** after receiving or transferring a badge. The usage panel shows completed research requests and the daily reset time in UTC. **AI Preferences** lets a verified wallet save its assistant name, tone, answer depth and language.
+
+![Account Center showing wallet membership, access and the daily research allowance for a guest](docs/v3/account-overview.png)
+
 ## Questions to try
 
 - **US equities** — “What is the latest available NVDA quote? Include the currency, timestamp and trading session if available.”
