@@ -1,3 +1,4 @@
+import {profile} from '../../services/deployment.js';
 import {api} from '../../services/api.js';
 import {money,compact,escapeHTML,time} from '../../utils/format.js';
 import {renderAIRail} from '../../layouts/terminal-layout.js';
@@ -8,18 +9,17 @@ const short=a=>a?`${String(a).slice(0,6)}…${String(a).slice(-4)}`:'—';
 const levelBadge=l=>`<span class="status-pill ${l==='high'?'running':l==='medium'?'pending':''}">${l==='high'?'HIGH':l==='medium'?'MEDIUM':'LOW'}</span>`;
 const chainName=c=>({eth:'ETH',bsc:'BSC',base:'BASE',sol:'SOL'}[c]||c||'—');
 
-// Risk Flags\u5fbd\u7ae0（\u5185\u8054\u6837\u5f0f，\u907f\u514d\u52a8\u5168\u5c40 CSS \u54c8\u5e0c\u6587\u4ef6）
 const FLAG_META={
   HONEYPOT:['#f6465d','rgba(246,70,93,.14)','rgba(246,70,93,.45)','Honeypot: buys enabled, sells blocked'],
   BLACKLIST:['#ff4d6d','rgba(255,77,109,.12)','rgba(255,77,109,.4)','Trading blacklist'],
-  GMGN_ALERT:['#ff9f43','rgba(255,159,67,.12)','rgba(255,159,67,.4)','External Risk Alert'],
+  [profile.fields.externalFlag]:['#ff9f43','rgba(255,159,67,.12)','rgba(255,159,67,.4)','External Risk Alert'],
   HIGH_TAX:['#f0b90b','rgba(240,185,11,.12)','rgba(240,185,11,.4)','Buy/Sell Tax >= 10%'],
-  OWNER_RISK:['#a78bfa','rgba(167,139,250,.12)','rgba(167,139,250,.4)','Ownership not renounced：May freeze, mint or invoke privileged functions'],
+  OWNER_RISK:['#a78bfa','rgba(167,139,250,.12)','rgba(167,139,250,.4)','Ownership not renounced: May freeze, mint or invoke privileged functions'],
   CONCENTRATED:['#08e7f7','rgba(8,231,247,.1)','rgba(8,231,247,.35)','Top 10 Holdings > 90% (Holder concentration)'],
 };
 const flagHtml=f=>{
   const m=FLAG_META[f]||['#8b93a7','rgba(139,147,167,.1)','rgba(139,147,167,.35)',''];
-  return `<span title="${m[3]}" style="display:inline-block;padding:1px 6px;border-radius:4px;font:600 9px/1.5 monospace;letter-spacing:.05em;color:${m[0]};background:${m[1]};border:1px solid ${m[2]};margin:1px 4px 1px 0">${f}</span>`;
+  return `<span title="${m[3]}" style="display:inline-block;padding:1px 6px;border-radius:4px;font:600 9px/1.5 monospace;letter-spacing:.05em;color:${m[0]};background:${m[1]};border:1px solid ${m[2]};margin:1px 4px 1px 0">${escapeHTML(f===profile.fields.externalFlag?"External alert":f)}</span>`;
 };
 const pct=(v,d=1)=>v==null?'—':`${(Number(v)*100).toFixed(d)}%`;
 const taxTxt=r=>{
@@ -29,7 +29,6 @@ const taxTxt=r=>{
   return `${zero(b)?'0':b} / ${zero(s)?'0':s}%`;
 };
 
-// \u7efc\u5408Risk\u7b49\u7ea7\u5927\u5fbd\u7ae0（\u5ba1\u8ba1\u7ed3\u679c\u7528）
 const FINAL_STYLE={
   high:['#f6465d','rgba(246,70,93,.16)','rgba(246,70,93,.5)','HIGH RISK','High risk: severe issues such as honeypot or blacklist behavior were detected.'],
   medium:['#f0b90b','rgba(240,185,11,.14)','rgba(240,185,11,.45)','MEDIUM RISK','Medium risk: high taxes, privileged permissions or holder concentration require caution.'],
@@ -43,7 +42,6 @@ const levelBubble=l=>{
 };
 const catTag=c=>({'CONTRACT_RISK':'ContractRisk','TRADE_RISK':'Trading Risk','SCAM_RISK':'Scam Risk'}[c]||c);
 
-// Contract Address\u5ba1\u8ba1\u5165\u53e3Status（\u6a21\u5757\u7ea7，30s \u81ea\u52a8Refresh\u65f6\u4fdd\u7559\u7ed3\u679c）
 let auditState=null;
 
 const auditPanelHtml=()=>{
@@ -52,7 +50,7 @@ const auditPanelHtml=()=>{
     if(auditState.loading)return `<div style="padding:12px;font-size:11px;color:var(--muted)">Audit in progress. Running multi-source security validation...</div>`;
     if(auditState.error)return `<div style="padding:12px;font-size:11px;color:#f6465d">${escapeHTML(auditState.error)}</div>`;
     const d=auditState.result;if(!d)return '';
-    const bn=d.binance||{},gm=d.gmgn||{};
+    const bn=d[profile.fields.riskScreen]||{},gm=d[profile.fields.tokenRisk]||{};
     const hits=bn.hits||[];
     const hitRow=h=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line-soft)">
       <span style="flex:none;display:inline-block;padding:1px 6px;border-radius:4px;font:600 9px/1.5 monospace;letter-spacing:.03em;color:${h.type==='RISK'?'#f6465d':'#f0b90b'};background:${h.type==='RISK'?'rgba(246,70,93,.13)':'rgba(240,185,11,.12)'};border:1px solid ${h.type==='RISK'?'rgba(246,70,93,.4)':'rgba(240,185,11,.35)'}">${h.type==='RISK'?'RISK':'CAUTION'}</span>
@@ -72,7 +70,7 @@ const auditPanelHtml=()=>{
         ${meta('Contract Source Verified',bn.is_verified===true?'Yes':(bn.is_verified===false?'No':'Unknown'),bn.is_verified===false?'#f6465d':'')}
         ${meta('Audit Time',time(d.scanned_at))}</div>
       </div>
-      ${hits.length?`<div style="margin-top:10px"><div style="font:600 10px monospace;letter-spacing:.08em;color:var(--muted);margin-bottom:2px">Findings · ${hits.length}</div>${hits.map(hitRow).join('')}</div>`:`<div style="margin-top:10px;padding:8px;border-radius:6px;background:rgba(14,203,129,.07);border:1px solid rgba(14,203,129,.25);font-size:11px;color:#0ecb81">No security findings（${bn.risk_enum||'LOW'}），Cross-validation: ${flags==='—'?'No flags':`Detected  ${(gm.flags||[]).join(', ')}`}</div>`}
+      ${hits.length?`<div style="margin-top:10px"><div style="font:600 10px monospace;letter-spacing:.08em;color:var(--muted);margin-bottom:2px">Findings · ${hits.length}</div>${hits.map(hitRow).join('')}</div>`:`<div style="margin-top:10px;padding:8px;border-radius:6px;background:rgba(14,203,129,.07);border:1px solid rgba(14,203,129,.25);font-size:11px;color:#0ecb81">No security findings (${bn.risk_enum||'LOW'}), Cross-validation: ${flags==='—'?'No flags':`Detected  ${(gm.flags||[]).join(', ')}`}</div>`}
       <div style="margin-top:10px;font-size:9px;color:var(--muted);line-height:1.5">⚠️ An audit is a point-in-time snapshot. LOW does not guarantee safety. Contract permissions and liquidity can change. Always do your own research.</div>
     </div>`;
   })():'';
@@ -150,7 +148,7 @@ export async function renderRisk(root){
           ['Permission Risk',`<b class="warn">${ownerRisk+concentrated}</b>`,'Ownership not renounced / Holder concentration'],
         ].map(x=>`<article class="metric-card"><div class="metric-label">${x[0]}</div><div class="metric-value">${x[1]}</div><div class="metric-sub">${x[2]}</div></article>`).join('')}</div>
         <div class="table-scroll"><table class="market-table"><thead><tr><th>LEVEL</th><th>TOKEN</th><th>CHAIN</th><th>RISK FLAGS</th><th>BUY/SELL TAX</th><th>TOP10</th><th>PRICE</th></tr></thead><tbody>${
-          coins.slice(0,15).map(coinsRow).join('')||`<tr><td colspan="7" class="cg-empty">${coinsStatus&&coinsStatus.total?`Scanning：${scanTxt}`:'No risk asset data (scanning)'}</td></tr>`
+          coins.slice(0,15).map(coinsRow).join('')||`<tr><td colspan="7" class="cg-empty">${coinsStatus&&coinsStatus.total?`Scanning: ${scanTxt}`:'No risk asset data (scanning)'}</td></tr>`
         }</tbody></table></div>
         <div style="padding:7px 12px;font-size:10px;color:var(--muted);border-top:1px solid var(--line-soft)">${scanTxt}</div>
       </section>

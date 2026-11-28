@@ -1,3 +1,4 @@
+import {profile} from './deployment.js';
 import {asArray, asObject} from '../utils/safe.js';
 
 const DEFAULT_TIMEOUT = 15000;
@@ -58,8 +59,8 @@ async function marketTop() {
     logo: coin.logo || '',
     price: coin.price_usd,
     change_24h: coin.price_change_24h,
-    volume_24h: coin.volume_24h ?? coin.binance_volume_24h,
-    market_cap: coin.market_cap ?? null,
+    volume_24h: coin.volume_24h ?? coin[profile.fields.volume],
+    market_cap: coin['market_cap'] ?? null,
     net_flow: coin.net_flow ?? null,
     long_short_ratio: coin.long_short_ratio ?? null,
     open_interest: coin.open_interest ?? null,
@@ -103,8 +104,8 @@ export const api = {
     out.data.open_interest=asObject(out.data.open_interest);out.data.book=asObject(out.data.book);out.data.trade_flow=asObject(out.data.trade_flow);out.data.liquidations=asObject(out.data.liquidations);out.data.long_short=asObject(out.data.long_short);out.data.long_short.global_accounts=asObject(out.data.long_short.global_accounts);out.data.long_short.top_positions=asObject(out.data.long_short.top_positions);out.data.anomaly_radar=asObject(out.data.anomaly_radar);out.data.anomaly_radar.alerts=asArray(out.data.anomaly_radar.alerts).map(asObject);
     return out;
   },
-  coinglassTerminal: async symbol => {
-    const out=asObject(await request(`/api/coinglass/terminal?symbol=${encodeURIComponent(symbol)}`, {timeout:30000}));
+  derivativesTerminal: async symbol => {
+    const out=asObject(await request(`${profile.routes.derivatives}/terminal?symbol=${encodeURIComponent(symbol)}`, {timeout:30000}));
     out.liquidation=asObject(out.liquidation);out.global_long_short=asObject(out.global_long_short);out.top_position_long_short=asObject(out.top_position_long_short);out.top_account_ratio=asObject(out.top_account_ratio);
     out.oi_exchange=asArray(out.oi_exchange).map(asObject);out.oi_history=asArray(out.oi_history).map(asObject);out.funding_exchange=asArray(out.funding_exchange).map(asObject);out.liquidation_history=asArray(out.liquidation_history).map(asObject);out.etf_flow=asArray(out.etf_flow).map(asObject);
     out.fear_greed=asObject(out.fear_greed);
@@ -116,12 +117,12 @@ export const api = {
   alphaCheck: (chain, token, symbol='') => request(`/api/alpha/check?chain=${encodeURIComponent(chain||'')}&token=${encodeURIComponent(token||'')}&symbol=${encodeURIComponent(symbol)}`, {timeout:15000}),
   alphaTokens: () => request('/api/alpha/tokens', {timeout:20000}),
   marketsQualified: (minMcap=15000000, limit=150) => request(`/api/markets/qualified?min_mcap=${minMcap}&limit=${limit}`, {timeout:20000}),
-  gmgnHolders: (chain, token, limit=20) => request(`/api/gmgn/holders?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}&limit=${limit}`, {timeout:15000}),
+  chainHolders: (chain, token, limit=20) => request(`${profile.routes.chain}/holders?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}&limit=${limit}`, {timeout:15000}),
   holderStats: (chain, token) => request(`/api/token/holder-stats?chain=${encodeURIComponent(chain||'bsc')}&token=${encodeURIComponent(token||'')}`, {timeout:15000}),
-  gmgnKline: (chain, token, resolution='1h') => request(`/api/gmgn/kline?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}&resolution=${encodeURIComponent(resolution)}`, {timeout:15000}),
-  gmgnPool: (chain, token) => request(`/api/gmgn/pool?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}`, {timeout:15000}),
-  gmgnSecurity: (chain, token) => request(`/api/gmgn/security?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}`, {timeout:15000}),
-  gmgnSmartMoney: (chain='sol', limit=20) => request(`/api/gmgn/smartmoney?chain=${encodeURIComponent(chain)}&limit=${limit}`, {timeout:15000}),
+  chainKline: (chain, token, resolution='1h') => request(`${profile.routes.chain}/kline?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}&resolution=${encodeURIComponent(resolution)}`, {timeout:15000}),
+  chainPool: (chain, token) => request(`${profile.routes.chain}/pool?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}`, {timeout:15000}),
+  chainSecurity: (chain, token) => request(`${profile.routes.chain}/security?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}`, {timeout:15000}),
+  chainWalletFlow: (chain='sol', limit=20) => request(`${profile.routes.chain}/smartmoney?chain=${encodeURIComponent(chain)}&limit=${limit}`, {timeout:15000}),
   walletProfile: address => request(`/api/wallet/profile?address=${encodeURIComponent(address)}`, {timeout:20000}),
   smartWallets: () => request('/api/smart-wallets', {timeout:10000}),
   smartWalletAdd: (address, chain='bsc', note='') => request('/api/smart-wallets', {method:'POST', body:JSON.stringify({address, chain, note}), timeout:10000}),

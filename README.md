@@ -2,8 +2,7 @@
 
 <p align="center">
   <a href="https://aitraceroot.pro/v2/"><strong>Open the terminal</strong></a> &nbsp;·&nbsp;
-  <a href="https://aitraceroot.com/">Website</a> &nbsp;·&nbsp;
-  <a href="docs/v3/README.md">简体中文</a>
+  <a href="https://aitraceroot.com/">Website</a>
 </p>
 
 # AITRACEROOT V3

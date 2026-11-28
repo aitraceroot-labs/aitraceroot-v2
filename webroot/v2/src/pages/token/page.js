@@ -1,8 +1,6 @@
-// Token\u8be6\u60c5 Page（GeckoTerminal \u98ce\u683c\u5e03\u5c40）：
-// \u5de6\u4e3b\u5217 = K\u7ebf（\u5468\u671f\u5207\u6362 + Price/Volume + OHLCV legend）+ \u4e0b\u65b9Tags\u5316\u6570\u636e\u533a\u5757（Trades/Top Holders/Smart Money/Large Transfers/Liquidity Pools）
-// \u53f3\u4fa7\u56fa\u5b9a\u680f = Token\u4fe1\u606f（Name/Contract Address/Chain/DEX/\u5b9e\u65f6Price/Mkt Cap/Liquidity/Market Depth\u8fd1\u4f3c/AI \u8bc4\u5206/\u5916Chain）
-// \u684c\u9762 grid \u53cc\u5217；\u79fb\u52a8\u7aef\u5355\u5217\u5806\u53e0（K\u7ebf → \u6570\u636e\u533a\u5757 → \u4fe1\u606f\u680f）
-// 2026-08-09 \u63d0\u901f\u6539\u9020：K\u7ebf\u4f18\u5148\u6e32\u67d3（ Page\u9762\u4e3b\u4f53 1-2s \u51fa\u56fe），\u4ea4\u6613/Holdings/Smart Money/Security audit\u540e\u53f0\u5e76\u884c\u586b\u5145
+import {profile} from '../../services/deployment.js';
+
+
 import {api} from '../../services/api.js';
 import {money,compact,percent,escapeHTML} from '../../utils/format.js';
 import {drawTradingChart,disposeTradingChart,sma,ema,rsi,boll} from '../../charts/terminal-chart.js';
@@ -17,14 +15,13 @@ const short=a=>a?`${String(a).slice(0,6)}…${String(a).slice(-4)}`:'—';
 const evRow=e=>`<div class="console-row"><i class="status-dot ${Number(e.usd)>=0?'':'off'}"></i><div><b>${escapeHTML(e.label||'On-Chain Moves')}</b><small>${escapeHTML(String(e.from||'').slice(0,8))} → ${escapeHTML(String(e.to||'').slice(0,8))} · ${timeStr(e.time)}</small></div><strong class="${Number(e.usd)>=0?'up':'down'}">${money(e.usd)}</strong></div>`;
 const timeStr=t=>{if(!t)return'—';const d=new Date(t*1000);return`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 const CHAIN_NAME={bsc:'BNB Chain',eth:'Ethereum',base:'Base',arbitrum:'Arbitrum One',polygon:'Polygon',solana:'Solana'};
-const EXPLORER={bsc:'https://bscscan.com',eth:'https://etherscan.io',base:'https://basescan.org',arbitrum:'https://arbiscan.io',polygon:'https://polygonscan.com',solana:'https://solscan.io'};
+const EXPLORER=profile.explorers;
 const EVM_CHAINS=['bsc','eth','base','arbitrum','polygon'];
 const isEvmChain=ch=>EVM_CHAINS.includes(ch||'');
 
-// DexScreener \u515c\u5e95：tokenSnapshot \u5931\u8d25（\u5982 Solana）\u65f6\u6784\u9020\u57fa\u7840\u4fe1\u606f
 async function _dsFallback(address){
   try{
-    const r=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+address.toLowerCase(),{headers:{'User-Agent':'Mozilla/5.0'}});
+    const r=await fetch(profile.routes.tokenPairs+address.toLowerCase(),{headers:{'User-Agent':'Mozilla/5.0'}});
     if(!r.ok)return null;
     const d=await r.json(),pairs=d.pairs||[];
     if(!pairs.length)return null;
@@ -36,18 +33,17 @@ async function _dsFallback(address){
   }catch{return null}
 }
 
-// \u5f02\u6b65\u4efb\u52a1\u5de5\u5177：\u5e76\u884c\u964d\u7ea7\u53d6 K \u7ebf（GMGN \u4e0e\u540e\u7aef\u5e76\u884c，\u8c01\u5148\u6210\u529f\u7528\u8c01；\u90fd\u5931\u8d25\u518d GeckoTerminal \u76f4\u8fde → DexScreener Pools\u515c\u5e95）
 async function _fetchKlines(coin,isContract,chain,address,tokenData,dsf){
   const out={candles:[],klineSource:'none'};
-  const gmgnP=(isContract&&['sol','bsc','base','eth'].includes(chain))?api.gmgnKline(chain,address,'1h').then(gk=>{
+  const chainCandles=(isContract&&['sol','bsc','base','eth'].includes(chain))?api.chainKline(chain,address,'1h').then(gk=>{
     const gc=(gk&&gk.ok)?asArray(gk.data):[];
-    return gc.length?{candles:gc,klineSource:'gmgn'}:null;
-  }).catch(e=>{console.warn('[token] gmgn kline failed:',e.message);return null}):Promise.resolve(null);
+    return gc.length?{candles:gc,klineSource:'on-chain'}:null;
+  }).catch(e=>{console.warn('[token] on-chain candles unavailable:',e.message);return null}):Promise.resolve(null);
   const backP=api.kline(coin.symbol,'1h',400,isContract?address:'',isContract?chain:'').then(kl=>{
     const kc=asArray(kl.candles);
     return kc.length?{candles:kc,klineSource:kl.source||'backend'}:null;
   }).catch(e=>{console.warn('[token] backend kline failed:',e.message);return null});
-  const [g,b]=await Promise.all([gmgnP,backP]);
+  const [g,b]=await Promise.all([chainCandles,backP]);
   if(g&&g.candles.length){out.candles=g.candles;out.klineSource=g.klineSource;return out}
   if(b&&b.candles.length){out.candles=b.candles;out.klineSource=b.klineSource;return out}
   if(isContract&&tokenData.primary){
@@ -56,22 +52,22 @@ async function _fetchKlines(coin,isContract,chain,address,tokenData,dsf){
       if(pairAddr){
         const gtChainMap={eth:'ethereum',bsc:'bsc',base:'base',arbitrum:'arbitrum',polygon:'polygon',solana:'solana'};
         const gtNet=gtChainMap[chain]||chain;
-        const gr=await fetch(`https://api.geckoterminal.com/api/v2/networks/${gtNet}/pools/${pairAddr}/klines/candlesticks?aggregate=1h&limit=200`,{headers:{'User-Agent':'Mozilla/5.0'}});
+        const gr=await fetch(`${profile.routes.poolHistory}${gtNet}/pools/${pairAddr}/klines/candlesticks?aggregate=1h&limit=200`,{headers:{'User-Agent':'Mozilla/5.0'}});
         if(gr.ok){
           const gd=await gr.json(),gtCandles=asArray(gd?.data?.attributes?.candles)||[];
-          if(gtCandles.length){out.candles=gtCandles.map(c=>({time:Math.floor(new Date(c[0]).getTime()/1000),open:Number(c[1]),high:Number(c[2]),low:Number(c[3]),close:Number(c[4]),volume:Number(c[5])}));out.klineSource='gecko-direct';return out}
+          if(gtCandles.length){out.candles=gtCandles.map(c=>({time:Math.floor(new Date(c[0]).getTime()/1000),open:Number(c[1]),high:Number(c[2]),low:Number(c[3]),close:Number(c[4]),volume:Number(c[5])}));out.klineSource='primary pool feed';return out}
         }
       }
-    }catch(e2){console.warn('[token] gecko direct kline failed:',e2.message)}
+    }catch(e2){console.warn('[token] pool direct kline failed:',e2.message)}
   }
   if(isContract&&dsf&&dsf.pair_address){
     try{
       const dsChainMap={eth:'ethereum',bsc:'bsc',base:'base',arbitrum:'arbitrum',polygon:'polygon'};
       const dsNet=dsChainMap[chain]||chain;
-      const dr=await fetch(`https://api.geckoterminal.com/api/v2/networks/${dsNet}/pools/${dsf.pair_address}/klines/candlesticks?aggregate=1h&limit=200`,{headers:{'User-Agent':'Mozilla/5.0'}});
+      const dr=await fetch(`${profile.routes.poolHistory}${dsNet}/pools/${dsf.pair_address}/klines/candlesticks?aggregate=1h&limit=200`,{headers:{'User-Agent':'Mozilla/5.0'}});
       if(dr.ok){
         const dd=await dr.json(),dsCandles=asArray(dd?.data?.attributes?.candles)||[];
-        if(dsCandles.length){out.candles=dsCandles.map(c=>({time:Math.floor(new Date(c[0]).getTime()/1000),open:Number(c[1]),high:Number(c[2]),low:Number(c[3]),close:Number(c[4]),volume:Number(c[5])}));out.klineSource='gecko-dsfallback';return out}
+        if(dsCandles.length){out.candles=dsCandles.map(c=>({time:Math.floor(new Date(c[0]).getTime()/1000),open:Number(c[1]),high:Number(c[2]),low:Number(c[3]),close:Number(c[4]),volume:Number(c[5])}));out.klineSource='secondary pool feed';return out}
       }
     }catch{}
   }
@@ -82,12 +78,12 @@ export async function renderToken(root,route){
   let timer,chartInst=null;
   const parts=route.path.split('/').filter(Boolean);
   const isContract=parts.length>=4;
-  const chain=isContract?decodeURIComponent(parts[2]).toLowerCase():'';  // 2026-08-09：\u5165\u53e3\u7edf\u4e00\u5c0f\u5199（watchboard \u7ed9\u5927\u5199 ETH/BSC）
+  const chain=isContract?decodeURIComponent(parts[2]).toLowerCase():'';
   const address=isContract?decodeURIComponent(parts.slice(3).join('/')):'';
   const symbol=isContract?'':decodeURIComponent(parts.at(-1)).toUpperCase();
   root.innerHTML=skeleton({cards:0,panels:1,rows:5,cols:5,chart:true});
   try{
-    // ===== 1. \u89e3\u6790 coin（\u552f\u4e00\u524d\u7f6e\u4f9d\u8d56，2026-08-09：monitor \u77ed\u8d85\u65f6 4s \u4f18\u5148，\u5931\u8d25\u624d\u8d70 DexScreener \u515c\u5e95）=====
+
     let coin,tokenData={},dsf=null;
     if(isContract){
       if(isEvmChain(chain)){
@@ -107,7 +103,7 @@ export async function renderToken(root,route){
         const top=await api.marketTop();
         const c=(top.coins||[]).find(x=>x.symbol===symbol);
         if(c)coin={symbol:c.symbol,name:c.name,price_usd:c.price,price_change_24h:c.change_24h,volume_24h:c.volume_24h,liquidity_usd:null,token:symbol,chain:'global',market_cap:c.market_cap};
-        else{const wb=(await api.watchboard());coin=(wb.coins||[]).find(x=>(x.symbol||x.label||'').split('(')[0].toUpperCase()===symbol);if(coin){coin={symbol:coin.symbol,name:coin.name,price_usd:coin.price,price_change_24h:coin.change_24h,volume_24h:coin.volume_24h,liquidity_usd:null,token:symbol,chain:'global',market_cap:coin.market_cap}}}
+        else{const wb=(await api.watchboard());coin=(wb.coins||[]).find(x=>(x.symbol||x.label||'').split('(')[0].toUpperCase()===symbol);if(coin){coin={symbol:coin.symbol,name:coin.name,price_usd:coin.price,price_change_24h:coin.change_24h,volume_24h:coin.volume_24h,liquidity_usd:null,token:symbol,chain:'global',market_cap:coin['market_cap']}}}
       }catch(symErr){console.warn('[token] symbol lookup failed:',symErr.message)}
     }
     if(!coin)throw new Error('Asset not indexed');
@@ -115,17 +111,16 @@ export async function renderToken(root,route){
     const td=isEvm?tokenData:{};
     const transfers=asArray(td.transfers),buys=asArray(td.buys),sells=asArray(td.sells),addrEvs=asArray(td.addr_events),holders=asArray(td.top_holders);
     const cName=CHAIN_NAME[chain]||chain||'—';
-    const exUrl=(td.explorer||EXPLORER[chain]||'https://etherscan.io');
+    const exUrl=(td.explorer||EXPLORER[chain]||profile.explorers.eth);
     const addrPath=chain==='solana'?'/token/':'/address/';
-    const dsUrl=(dsf&&dsf.url)||(td.primary&&td.primary.url)||'https://dexscreener.com/search?q='+encodeURIComponent(address||symbol);
+    const dsUrl=(dsf&&dsf.url)||(td.primary&&td.primary.url)||profile.routes.marketSearch+encodeURIComponent(address||symbol);
     const iLinks=isContract?[
       {name:'External Market',url:dsUrl},
-      {name:'Chain\u6d4f\u89c8\u5668',url:exUrl+addrPath+encodeURIComponent(address)},
-      {name:'AICoin',url:'https://www.aicoin.com/search?key='+encodeURIComponent(address)},
-      {name:'CMC',url:'https://coinmarketcap.com/zh/search/?q='+encodeURIComponent(address)}
+      {name:'Block explorer',url:exUrl+addrPath+encodeURIComponent(address)},
+      {name:'Market search',url:profile.routes.assetSearch+encodeURIComponent(address)},
+      {name:'Asset directory',url:profile.routes.assetDirectory+encodeURIComponent(address)}
     ]:[];
 
-    // ===== 2. \u5e76\u884c\u542f\u52a8All\u6570\u636e\u4efb\u52a1（\u4e0d\u963b\u585e\u9996\u5c4f\u6e32\u67d3）=====
     const klineTask=_fetchKlines(coin,isContract,chain,address,tokenData,dsf);
     const tradesTask=isContract?(async()=>{
       let trades=[],pools=[],tradeSource='backend';
@@ -145,7 +140,7 @@ export async function renderToken(root,route){
       }catch(e){console.warn('[token] trades failed:',e.message);tradeSource='error'}
       if(trades.length===0&&dsf&&dsf.pair_address){
         try{
-          const dtr=await fetch(`https://api.dexscreener.com/latest/dex/pairs/${dsf.pair_address}`,{headers:{'User-Agent':'Mozilla/5.0'}});
+          const dtr=await fetch(`${profile.routes.pairTrades}${dsf.pair_address}`,{headers:{'User-Agent':'Mozilla/5.0'}});
           if(dtr.ok){
             const dtd=await dtr.json(),pair=dtd?.pair;
             if(pair?.data){
@@ -154,7 +149,7 @@ export async function renderToken(root,route){
                 from:t.from||t.taker||t.account||'',kind:(t.side||t.type||t.buyer==='me')?'buy':'sell',
                 price_usd:t.price||t.unitPrice||coin.price_usd,amount_in:t.amount||t.amountIn||'0',amount_out:t.amountOut||'0'
               }));
-              if(dsTrades.length)trades=dsTrades;tradeSource='dexscreener'
+              if(dsTrades.length)trades=dsTrades;tradeSource='market feed'
             }
           }
         }catch{}
@@ -167,30 +162,29 @@ export async function renderToken(root,route){
         const smRaw=await api.smartMoneyHolders(isContract?(isEvm?chain:''):'',isContract?(isEvm?address:symbol):symbol);
         smMatched=asArray(smRaw.matched);smSym=smRaw.symbol||smSym;smSolCount=smRaw.sol_wallet_count||0;
       }catch{}
-      //  Top Traders（GMGN top_traders ，2026-08-11 ）
+      //  Top Traders (ranked traders , 2026-08-11 )
       if(isContract&&['sol','bsc','base','eth'].includes(chain)){
         try{const tr=await api.smartMoneyTraders(chain,address,20);if(tr&&tr.ok)smTraders={traders:asArray(tr.traders),source:tr.source,updated_at:tr.updated_at,list_updated_at:tr.list_updated_at}}catch{}
       }
       return {smMatched,smSym,smSolCount,smTraders};
     })();
-    const gmgnTask=(isContract&&['sol','bsc','base','eth'].includes(chain))?(async()=>{
-      // \u4e32\u884c\u8bf7\u6c42\u907f\u514d\u89e6\u53d1 GMGN \u9650\u6d41（429）
-      let gmgnHolders=[],gmgnPools=[],gmgnSm=[],gmgnSec=null,holderStats=null;
-      try{const gh=await api.gmgnHolders(chain,address,20).catch(()=>null);if(gh&&gh.ok)gmgnHolders=asArray(gh.data)}catch{}
+    const tokenDataTask=(isContract&&['sol','bsc','base','eth'].includes(chain))?(async()=>{
+
+      let chainHolders=[],chainPools=[],trackedWallets=[],chainSec=null,holderStats=null;
+      try{const gh=await api.chainHolders(chain,address,20).catch(()=>null);if(gh&&gh.ok)chainHolders=asArray(gh.data)}catch{}
       try{const hs=await api.holderStats(chain,address).catch(()=>null);if(hs&&hs.ok)holderStats=hs}catch{}
-      try{const gp=await api.gmgnPool(chain,address).catch(()=>null);if(gp&&gp.ok)gmgnPools=asArray(gp.data)}catch{}
-      try{const gs=await api.gmgnSmartMoney(chain,20).catch(()=>null);if(gs&&gs.ok)gmgnSm=asArray(gs.data)}catch{}
-      try{const gsec=await api.gmgnSecurity(chain,address).catch(()=>null);if(gsec&&gsec.ok)gmgnSec=gsec.data}catch{}
-      return {gmgnHolders,gmgnPools,gmgnSm,gmgnSec,holderStats};
-    })():Promise.resolve({gmgnHolders:[],gmgnPools:[],gmgnSm:[],gmgnSec:null,holderStats:null});
+      try{const gp=await api.chainPool(chain,address).catch(()=>null);if(gp&&gp.ok)chainPools=asArray(gp.data)}catch{}
+      try{const gs=await api.chainWalletFlow(chain,20).catch(()=>null);if(gs&&gs.ok)trackedWallets=asArray(gs.data)}catch{}
+      try{const gsec=await api.chainSecurity(chain,address).catch(()=>null);if(gsec&&gsec.ok)chainSec=gsec.data}catch{}
+      return {chainHolders,chainPools,trackedWallets,chainSec,holderStats};
+    })():Promise.resolve({chainHolders:[],chainPools:[],trackedWallets:[],chainSec:null,holderStats:null});
     const cnoteTask=isContract?(async()=>{
       try{const ctList=asArray(await api.customTokens().catch(()=>[]));return ctList.find(x=>(x.token||'').toLowerCase()===String(address||'').toLowerCase())||{}}catch{return{}}
     })():Promise.resolve({});
 
-    // ===== 3. \u6e32\u67d3 Page\u9762\u4e3b\u4f53（\u6570\u636e\u533a\u5360\u4f4d，K \u7ebf\u4e0d\u963b\u585e）=====
     const score=Math.round(Math.max(0,Math.min(100,62+(Number(coin.price_change_24h)||0)*2)));
     const loadingRow='<tr><td colspan="5" class="cg-empty">Loading data…</td></tr>';
-    const evmOnly=`<div class="empty-page" style="padding:26px"><b>\u8be5\u6570\u636e\u4ec5\u652f\u6301 EVM Chain</b><p>${chain==='solana'?'Solana Chain\u7684Holdings\u5206\u5e03\u4e0eSmart MoneyTags\u5df2\u652f\u6301；Large Transfers\u76d1\u63a7\u4e3a\u4e8c\u671f\u5de5\u7a0b。':'On-Chain Monitor（holders / Large Transfers / Whale Moves）BSC only/ETH when on-chain perps available。Use Wallet Trace to track any address。'}</p></div>`;
+    const evmOnly=`<div class="empty-page" style="padding:26px"><b>Available on supported EVM chains</b><p>${chain==='solana'?'Solana supports holder distribution and wallet labels. Large transfer monitoring is unavailable.':'On-Chain Monitor (holders / Large Transfers / Whale Moves)BSC only/ETH when on-chain perps available.Use Wallet Trace to track any address.'}</p></div>`;
     root.innerHTML=`<style>
       .gt-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start;margin-top:14px}
       .gt-main{min-width:0}
@@ -260,7 +254,7 @@ export async function renderToken(root,route){
         <section class="panel chart-panel pro-chart">
           <div class="panel-head"><h2>${escapeHTML(coin.symbol)} / USD</h2><span id="ohlcvLegend">REAL-TIME PRICE ACTION</span></div>
           <div class="toolbar timeframe-bar">${periods.map((x,i)=>`<button class="seg-btn ${i===4?'active':''}" data-tf="${x[1]}">${x[0]}</button>`).join('')}<span class="indicator-toggles"><button class="seg-btn active" data-ind="ma">MA</button><button class="seg-btn active" data-ind="ema">EMA</button><button class="seg-btn active" data-ind="boll">BOLL</button><button class="seg-btn active" data-ind="macd">MACD</button><button class="seg-btn" data-ind="rsi">RSI</button><button class="seg-btn" data-ind="kdj">KDJ</button></span></div>
-          <div class="chart-wrap"><canvas id="tokenChart"></canvas><div class="chart-empty" id="chartEmpty" style="padding:28px;text-align:center"><b style="font-size:14px">K \u7ebfLoading…</b><p style="opacity:.6;margin-top:6px;font-size:12px">\u6b63\u5728\u8bf7\u6c42On-Chain\u6570\u636e\u6e90</p></div></div>
+          <div class="chart-wrap"><canvas id="tokenChart"></canvas><div class="chart-empty" id="chartEmpty" style="padding:28px;text-align:center"><b style="font-size:14px">Loading candles…</b><p style="opacity:.6;margin-top:6px;font-size:12px">Requesting on-chain candles</p></div></div>
         </section>
         <div class="gt-tabs">
           <button data-tab="trades" class="active">Trades</button>
@@ -271,10 +265,10 @@ export async function renderToken(root,route){
         </div>
         <div class="gt-tab-bodies">
           <div data-body="trades" class="gt-tab-body active"><section class="panel"><div class="panel-head"><h2>Trade History · RECENT TRADES</h2><span id="tradesHead">Loading…</span></div><div class="table-scroll"><table class="market-table"><thead><tr><th>TIME</th><th>Side</th><th>Wallet</th><th>Trade Value</th><th>TOKEN Amount</th><th>Price</th><th>DEX</th><th>TX</th></tr></thead><tbody id="tradesBody"><tr><td colspan="8" class="cg-empty">Loadingreal trades…</td></tr></tbody></table></div></section></div>
-          <div data-body="holders" class="gt-tab-body">${isContract?`<section class="panel"><div class="panel-head"><h2>Top Holders</h2><span id="holdersHead">Collecting…</span></div><div class="holder-metrics" id="holderMetrics"><div class="holder-metric"><span>Total Holders</span><b>—</b></div><div class="holder-metric"><span>TOP10 Share</span><b>—</b></div><div class="holder-metric"><span>Smart MoneyShare</span><b>—</b></div><div class="holder-metric"><span>New Wallets</span><b>—</b></div></div><div class="holder-toolbar"><input id="holderSearch" class="terminal-input" placeholder="Search\u6301\u6709\u4ebaAddress…" autocomplete="off" spellcheck="false"><button id="holderRefresh" class="terminal-btn">↻ Refresh</button><span class="holder-extra" id="holderExtra"></span></div><div class="table-scroll"><table class="market-table holder-table"><thead><tr><th>#</th><th>Address</th><th>Amount</th><th>Share</th><th>USD</th><th>Trend / Tags</th></tr></thead><tbody id="holderBody"><tr><td colspan="6" class="cg-empty">Collecting holders…</td></tr></tbody></table></div></section>`:evmOnly}</div>
-          <div data-body="smart" class="gt-tab-body">${(isEvm||chain==='solana')?`<section class="panel"><div class="panel-head"><h2>SMART MONEY HOLDERS</h2><span id="smHead">Loading…</span></div><div id="smSlot"><div class="empty-page" style="padding:20px"><b>Smart MoneyLoading data…</b><p>\u6b63\u5728\u67e5\u8be2On-ChainSmart Money\u4ea4\u6613\u6d41</p></div></div></section>`:evmOnly}</div>
-          <div data-body="transfers" class="gt-tab-body">${isEvm?`<section class="panel"><div class="panel-head"><h2>Large Transfer Timeline</h2><span>${transfers.length} TRANSFERS · ≥ $5K</span></div><div class="table-scroll"><table class="market-table"><thead><tr><th>TIME</th><th>FROM → TO</th><th>AMOUNT</th><th>USD</th><th>TX</th></tr></thead><tbody>${transfers.slice(0,8).map(e=>`<tr><td>${timeStr(e.time)}</td><td>${short(e.from)} → ${short(e.to)}</td><td>${Number(e.amount||0).toLocaleString('zh-CN',{maximumFractionDigits:4})}</td><td class="warn">${money(e.usd)}</td><td><a class="tx-link" href="${escapeHTML(exUrl)}/tx/${escapeHTML(e.tx)}" target="_blank" rel="noreferrer">View</a></td></tr>`).join('')||'<tr><td colspan="5" class="cg-empty">No large transfers</td></tr>'}</tbody></table></div></section>`:evmOnly}</div>
-          <div data-body="pools" class="gt-tab-body">${isContract?`<section class="panel"><div class="panel-head"><h2>Liquidity Pools · LIQUIDITY POOLS</h2><span id="poolsHead">Loading…</span></div><div style="padding:14px" id="depthTab"><div class="cg-empty"> PoolsLoading data…</div><p style="font-size:11px;opacity:.5;margin-top:8px">DEX \u4e3a AMM \u673a\u5236has no order book，\u6b64\u56fe\u5c55\u793a\u5404 PoolsLiquidity\u5206\u5e03（\u8fd1\u4f3cMarket Depth）</p></div></section>`:`<div class="empty-page" style="padding:26px"><b>CEX mainstream asset</b><p>Liquidity Pools\u6570\u636e\u4ec5\u5bf9On-ChainContractToken\u53ef\u7528。</p></div>`}</div>
+          <div data-body="holders" class="gt-tab-body">${isContract?`<section class="panel"><div class="panel-head"><h2>Top Holders</h2><span id="holdersHead">Collecting…</span></div><div class="holder-metrics" id="holderMetrics"><div class="holder-metric"><span>Total Holders</span><b>—</b></div><div class="holder-metric"><span>TOP10 Share</span><b>—</b></div><div class="holder-metric"><span>Smart MoneyShare</span><b>—</b></div><div class="holder-metric"><span>New Wallets</span><b>—</b></div></div><div class="holder-toolbar"><input id="holderSearch" class="terminal-input" placeholder="Search holder addresses…" autocomplete="off" spellcheck="false"><button id="holderRefresh" class="terminal-btn">↻ Refresh</button><span class="holder-extra" id="holderExtra"></span></div><div class="table-scroll"><table class="market-table holder-table"><thead><tr><th>#</th><th>Address</th><th>Amount</th><th>Share</th><th>USD</th><th>Trend / Tags</th></tr></thead><tbody id="holderBody"><tr><td colspan="6" class="cg-empty">Collecting holders…</td></tr></tbody></table></div></section>`:evmOnly}</div>
+          <div data-body="smart" class="gt-tab-body">${(isEvm||chain==='solana')?`<section class="panel"><div class="panel-head"><h2>SMART MONEY HOLDERS</h2><span id="smHead">Loading…</span></div><div id="smSlot"><div class="empty-page" style="padding:20px"><b>Smart MoneyLoading data…</b><p>Retrieving on-chain wallet activity</p></div></div></section>`:evmOnly}</div>
+          <div data-body="transfers" class="gt-tab-body">${isEvm?`<section class="panel"><div class="panel-head"><h2>Large Transfer Timeline</h2><span>${transfers.length} TRANSFERS · ≥ $5K</span></div><div class="table-scroll"><table class="market-table"><thead><tr><th>TIME</th><th>FROM → TO</th><th>AMOUNT</th><th>USD</th><th>TX</th></tr></thead><tbody>${transfers.slice(0,8).map(e=>`<tr><td>${timeStr(e.time)}</td><td>${short(e.from)} → ${short(e.to)}</td><td>${Number(e.amount||0).toLocaleString('en-US',{maximumFractionDigits:4})}</td><td class="warn">${money(e.usd)}</td><td><a class="tx-link" href="${escapeHTML(exUrl)}/tx/${escapeHTML(e.tx)}" target="_blank" rel="noreferrer">View</a></td></tr>`).join('')||'<tr><td colspan="5" class="cg-empty">No large transfers</td></tr>'}</tbody></table></div></section>`:evmOnly}</div>
+          <div data-body="pools" class="gt-tab-body">${isContract?`<section class="panel"><div class="panel-head"><h2>Liquidity Pools · LIQUIDITY POOLS</h2><span id="poolsHead">Loading…</span></div><div style="padding:14px" id="depthTab"><div class="cg-empty"> PoolsLoading data…</div><p style="font-size:11px;opacity:.5;margin-top:8px">This chart estimates market depth from liquidity across pools.</p></div></section>`:`<div class="empty-page" style="padding:26px"><b>CEX mainstream asset</b><p>Liquidity pool data is available for on-chain tokens.</p></div>`}</div>
         </div>
       </div>
       <aside class="gt-side">
@@ -282,29 +276,29 @@ export async function renderToken(root,route){
         <section class="panel"><div class="panel-head"><h2>Project Information</h2><span>${escapeHTML(cName.toUpperCase())}${coin.dex?` · ${escapeHTML(coin.dex)}`:''}</span></div><div class="info-grid" style="display:grid;grid-template-columns:1fr;gap:10px;padding:14px">
           <div style="display:flex;align-items:center;gap:10px">${coin.logo?`<img src="${escapeHTML(coin.logo)}" style="width:40px;height:40px;border-radius:50%">`:`<span class="token-logo" style="width:40px;height:40px;font-size:13px">${escapeHTML((coin.symbol||'?').slice(0,3))}</span>`}<div><b style="font-size:15px">${escapeHTML(coin.name||coin.symbol)}</b><span style="opacity:.55;margin-left:6px">${escapeHTML(coin.symbol||'')}</span></div></div>
           ${isContract?`<div><span style="font-size:11px;opacity:.6">Contract Address</span><div style="display:flex;gap:6px;align-items:center;margin-top:4px"><code style="font-size:12px;word-break:break-all;opacity:.9">${escapeHTML(address)}</code><button class="seg-btn" data-copy="${escapeHTML(address)}" style="flex:none;padding:2px 10px;font-size:12px">Copy</button></div></div>`:''}
-          <div><span style="font-size:11px;opacity:.6">Description</span><p style="margin:4px 0 0;font-size:13px;opacity:.85" id="noteText">NoneDescription · \u53ef\u70b9\u51fb\u4e0b\u65b9Chain\u63a5View\u9879\u76ee\u4e3b Page</p></div>
-          ${isContract?`<div><span style="font-size:11px;opacity:.6">\u76f8\u5173Chain\u63a5</span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${iLinks.map(l=>`<a class="tx-link" href="${escapeHTML(l.url)}" target="_blank" rel="noreferrer">${l.name} ↗</a>`).join('')}</div></div>`:''}
+          <div><span style="font-size:11px;opacity:.6">Description</span><p style="margin:4px 0 0;font-size:13px;opacity:.85" id="noteText">No description available. See the project links below.</p></div>
+          ${isContract?`<div><span style="font-size:11px;opacity:.6">Related links</span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${iLinks.map(l=>`<a class="tx-link" href="${escapeHTML(l.url)}" target="_blank" rel="noreferrer">${l.name} ↗</a>`).join('')}</div></div>`:''}
         </div></section>
-        <section class="panel"><div class="panel-head"><h2>Market Data</h2><span>${isContract?'DEX On-Chain':'CEX \u53c2\u8003'}</span></div><div class="derivatives-grid" style="grid-template-columns:1fr 1fr;gap:10px;padding:14px">
-          <article class="panel mini-panel" style="grid-column:1/-1"><span>\u5b9e\u65f6Price</span><b style="font-size:20px">${money(coin.price_usd)}</b><span class="${Number(coin.price_change_24h)>=0?'up':'down'}" style="font-size:12px">${percent(coin.price_change_24h)} · 24H</span></article>
-          <article class="panel mini-panel"><span>Mkt Cap / FDV</span><b>${compact(coin.market_cap)}</b></article>
+        <section class="panel"><div class="panel-head"><h2>Market Data</h2><span>${isContract?'DEX On-Chain':'Exchange reference'}</span></div><div class="derivatives-grid" style="grid-template-columns:1fr 1fr;gap:10px;padding:14px">
+          <article class="panel mini-panel" style="grid-column:1/-1"><span>Latest price</span><b style="font-size:20px">${money(coin.price_usd)}</b><span class="${Number(coin.price_change_24h)>=0?'up':'down'}" style="font-size:12px">${percent(coin.price_change_24h)} · 24H</span></article>
+          <article class="panel mini-panel"><span>Mkt Cap / FDV</span><b>${compact(coin['market_cap'])}</b></article>
           <article class="panel mini-panel"><span>24H Volume</span><b>${compact(coin.volume_24h)}</b></article>
           <article class="panel mini-panel"><span>Liquidity</span><b>${compact(coin.liquidity_usd)}</b></article>
-          <article class="panel mini-panel"><span>BuySell Trades\u6570</span><b>${buys.length||sells.length?`${buys.length}/${sells.length}`:'—'}</b></article>
+          <article class="panel mini-panel"><span>Buy / sell trades</span><b>${buys.length||sells.length?`${buys.length}/${sells.length}`:'—'}</b></article>
           <article class="panel mini-panel"><span>RSI 14</span><b id="rsiVal">—</b></article>
           <article class="panel mini-panel"><span>MACD</span><b id="macdVal">—</b></article>
         </div></section>
-        <section class="panel"><div class="panel-head"><h2>Market Depth · DEPTH</h2><span>AMM \u591a Pools\u8fd1\u4f3c</span></div><div style="padding:14px" id="depthSide"><div class="cg-empty"> PoolsLoading data…</div><p style="font-size:11px;opacity:.5;margin-top:8px">AMM has no order book，\u4ee5\u5404 PoolsLiquidityShare\u8fd1\u4f3c\u6df1\u5ea6</p></div></section>
-        <section class="panel"><div class="panel-head"><h2>AI MARKET INTELLIGENCE</h2><span>0-100</span></div><div class="ai-score-large">${score}</div>${[['Trend Score',score],['Flow Score',Math.max(20,score-7)],['Technical Score',55],['Sentiment Score',Math.max(25,score-4)],['Risk Score',Math.max(15,100-score)]].map(x=>`<div class="factor-row"><span>${x[0]}</span><i><b style="width:${x[1]}%"></b></i><strong>${x[1]}</strong></div>`).join('')}<div class="ai-advice"><b>${score>=70?'Uptrend':'Range Watch'}</b><p>${score>=70?'wait for pullback，avoid chasing。':'wait for trend & flow alignment。'}</p><span>Risk：${score>=70?'Medium':'Med-High'}</span></div></section>
+        <section class="panel"><div class="panel-head"><h2>Market Depth · DEPTH</h2><span>Estimated across AMM pools</span></div><div style="padding:14px" id="depthSide"><div class="cg-empty"> PoolsLoading data…</div><p style="font-size:11px;opacity:.5;margin-top:8px">Depth is estimated from each pool's share of liquidity.</p></div></section>
+        <section class="panel"><div class="panel-head"><h2>AI MARKET INTELLIGENCE</h2><span>0-100</span></div><div class="ai-score-large">${score}</div>${[['Trend Score',score],['Flow Score',Math.max(20,score-7)],['Technical Score',55],['Sentiment Score',Math.max(25,score-4)],['Risk Score',Math.max(15,100-score)]].map(x=>`<div class="factor-row"><span>${x[0]}</span><i><b style="width:${x[1]}%"></b></i><strong>${x[1]}</strong></div>`).join('')}<div class="ai-advice"><b>${score>=70?'Uptrend':'Range Watch'}</b><p>${score>=70?'wait for pullback, avoid chasing.':'wait for trend & flow alignment.'}</p><span>Risk: ${score>=70?'Medium':'Med-High'}</span></div></section>
       </aside>
     </div>`;
-    // ---------- \u4ea4\u4e92\u7ed1\u5b9a ----------
+
     let candles=[];
     const loadTf=async(tf,btn)=>{
       try{const r=await api.kline(coin.symbol,tf,400,isContract?address:'',isContract?chain:'');candles=asArray(r?.candles);if(!candles.length&&isContract&&tokenData.primary){
         const pairAddr=tokenData.primary.pairAddress||tokenData.primary.address;
         if(pairAddr){const gtChainMap={eth:'ethereum',bsc:'bsc',base:'base',arbitrum:'arbitrum',polygon:'polygon',solana:'solana'},gtNet=gtChainMap[chain]||chain;
-        try{const gr=await fetch(`https://api.geckoterminal.com/api/v2/networks/${gtNet}/pools/${pairAddr}/klines/candlesticks?aggregate=${tf}&limit=200`,{headers:{'User-Agent':'Mozilla/5.0'}});
+        try{const gr=await fetch(`${profile.routes.poolHistory}${gtNet}/pools/${pairAddr}/klines/candlesticks?aggregate=${tf}&limit=200`,{headers:{'User-Agent':'Mozilla/5.0'}});
         if(gr.ok){const gd=await gr.json(),gc=asArray(gd?.data?.attributes?.candles)||[];if(gc.length)candles=gc.map(c=>({time:Math.floor(new Date(c[0]).getTime()/1000),open:Number(c[1]),high:Number(c[2]),low:Number(c[3]),close:Number(c[4]),volume:Number(c[5])}))}}catch{}}}
       }catch{}
       const c2=root.querySelector('#tokenChart');
@@ -333,7 +327,6 @@ export async function renderToken(root,route){
     const tradeJump=root.querySelector('#tradeJump');if(tradeJump)tradeJump.onclick=()=>{activateTab('trades');root.querySelector('[data-body="trades"]')?.scrollIntoView({behavior:'smooth',block:'start'})};
     root.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';setTimeout(()=>{b.textContent='Copy'},1600)}catch{}});
 
-    // ===== 4. K \u7ebf\u4f18\u5148：\u4efb\u52a1\u5b8c\u6210\u5373\u753b\u56fe + \u66f4\u65b0 RSI/MACD =====
     klineTask.then(({candles:k,sline})=>{
       if(!root.isConnected)return;
       candles=k;
@@ -348,23 +341,23 @@ export async function renderToken(root,route){
         }
       }else{
         const ce=root.querySelector('#chartEmpty');
-        if(ce)ce.innerHTML=`<b style="font-size:14px">None K \u7ebf\u6570\u636e</b><p style="opacity:.6;margin-top:6px;font-size:12px">\u884c\u60c5\u670d\u52a1\u6682\u672a\u8fd4\u56de\u6709\u6548\u8bb0\u5f55${isContract?'<br>On-Chain\u65b0Token\u53ef\u80fd\u9700\u8981\u79ef\u7d2f\u4e00\u5b9a\u4ea4\u6613\u91cf\u540e\u624d\u4f1a\u6709K\u7ebf\u6570\u636e<br><a href="${escapeHTML(dsUrl)}" target="_blank" style="color:#4f8cff">ViewExternal Market →</a>':'<br>CEX \u5e01\u79cd\u8bf7\u786e\u8ba4\u4ee3\u7801\u6b63\u786e'}</p>`;
+        if(ce)ce.innerHTML=`<b style="font-size:14px">No candles available</b><p style="opacity:.6;margin-top:6px;font-size:12px">The market feed has no matching candles.${isContract?'<br>New listings may need more trades before candles are available.<br><a href="${escapeHTML(dsUrl)}" target="_blank" style="color:#4f8cff">ViewExternal Market →</a>':'<br>Check the exchange ticker.'}</p>`;
       }
     }).catch(()=>{});
-    // ===== 5. \u6570\u636e\u5757\u540e\u53f0\u5e76\u884c\u586b\u5145 =====
+
     const depthHtml=(pools)=>{
-      if(!pools||!pools.length)return'<div class="cg-empty">None Pools\u6570\u636e</div>';
+      if(!pools||!pools.length)return'<div class="cg-empty">No liquidity pools available</div>';
       const maxLiq=Math.max(...pools.map(p=>Number(p.liquidity)||0),1e-12);
       return pools.slice().sort((a,b)=>(Number(b.liquidity)||0)-(Number(a.liquidity)||0)).slice(0,6).map(p=>`<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="min-width:44px;font-size:11px;opacity:.7">${escapeHTML(p.dex||'DEX')}</span><span style="min-width:76px;font-size:11px">${money(p.price)}</span><div style="flex:1;height:10px;background:rgba(128,128,128,.12);border-radius:5px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round((Number(p.liquidity)||0)/maxLiq*100)}%;background:linear-gradient(90deg,#20d99a,#4f8cff)"></i></div><b style="min-width:76px;text-align:right;font-size:11px">${compact(p.liquidity)}</b></div>`).join('');
     };
-    let poolsFilledByGmgn=false;
-    const fillPools=(gmgnPools,pools)=>{
-      const list=gmgnPools.length?gmgnPools:pools;
+    let poolsFilledByProvider=false;
+    const fillPools=(chainPools,pools)=>{
+      const list=chainPools.length?chainPools:pools;
       const dh=depthHtml(list);
       const d1=root.querySelector('#depthTab');
-      if(d1)d1.innerHTML=dh+`<p style="font-size:11px;opacity:.5;margin-top:8px">DEX \u4e3a AMM \u673a\u5236has no order book，\u6b64\u56fe\u5c55\u793a\u5404 PoolsLiquidity\u5206\u5e03（\u8fd1\u4f3cMarket Depth）</p>`;
+      if(d1)d1.innerHTML=dh+`<p style="font-size:11px;opacity:.5;margin-top:8px">This chart estimates market depth from liquidity across pools.</p>`;
       const d2=root.querySelector('#depthSide');
-      if(d2)d2.innerHTML=dh+`<p style="font-size:11px;opacity:.5;margin-top:8px">AMM has no order book，\u4ee5\u5404 PoolsLiquidityShare\u8fd1\u4f3c\u6df1\u5ea6</p>`;
+      if(d2)d2.innerHTML=dh+`<p style="font-size:11px;opacity:.5;margin-top:8px">Depth is estimated from each pool's share of liquidity.</p>`;
       const ph=root.querySelector('#poolsHead');
       if(ph)ph.textContent=`${list.length}  Pools · Aggregated Data`;
     };
@@ -373,12 +366,12 @@ export async function renderToken(root,route){
       const tb=root.querySelector('#tradesBody');
       if(tb){
         const rows=t.slice(0,30).map(x=>{const side=String(x.side||x.type||x.kind||'').toLowerCase()==='buy'?'buy':'sell',wallet=x.wallet_address||x.wallet||x.from||'',tx=x.tx_hash||x.tx||'',amount=x.amount_usd??x.amount,tokenAmount=x.token_amount??x.amount_out;return `<tr><td>${timeStr(x.time||x.timestamp)}</td><td class="${side==='buy'?'up':'down'}">${side==='buy'?'Buy':'Sell'}</td><td><span title="${escapeHTML(wallet)}">${short(wallet)}</span></td><td>${amount==null?'—':money(amount)}</td><td>${tokenAmount==null?'—':compact(tokenAmount)}</td><td>${money(x.price_usd??x.price)}</td><td>${escapeHTML(x.dex||'—')}</td><td>${tx?`<a class="tx-link" href="${escapeHTML(exUrl)}/tx/${escapeHTML(tx)}" target="_blank" rel="noreferrer">View</a>`:'—'}</td></tr>`}).join('');
-        tb.innerHTML=rows||`<tr><td colspan="8" class="cg-empty">${!isContract?'On-ChainTrades\u4ec5\u5bf9ContractToken\u53ef\u7528':`No Data<br><span style="opacity:.5;font-size:11px">\u6570\u636e\u670d\u52a1\u6682\u672a\u8fd4\u56de\u8be5Token\u7684Trades，\u8bf7\u7a0d\u540eRefresh</span>`}</td></tr>`;
+        tb.innerHTML=rows||`<tr><td colspan="8" class="cg-empty">${!isContract?'On-chain trades require a token contract.':`No Data<br><span style="opacity:.5;font-size:11px">No trades are available for this token yet. Try again later.</span>`}</td></tr>`;
       }
       const th=root.querySelector('#tradesHead');
-      if(th)th.textContent=`${t.length}  Trades · \u5b9e\u65f6\u4ea4\u6613\u6570\u636e`;
+      if(th)th.textContent=`${t.length}  Trades · Live trades`;
       const jc=root.querySelector('#tradeJumpCount');if(jc)jc.textContent=t.length;
-      if(!poolsFilledByGmgn&&p&&p.length)fillPools([],p);
+      if(!poolsFilledByProvider&&p&&p.length)fillPools([],p);
     }).catch(()=>{});
     smTask.then(({smMatched,smSym,smSolCount,smTraders})=>{
       if(!root.isConnected)return;
@@ -390,34 +383,34 @@ export async function renderToken(root,route){
       let html='';
       if(smTraders&&smTraders.traders&&smTraders.traders.length){
         const rows=smTraders.traders.map((h,i)=>{const p=Number(h.profit)||0;const tag=h.smart?('<span class="sm-chip" style="background:rgba(199,146,234,.16);color:#c792ea">🧠 '+escapeHTML(h.smart_note||'Smart Money')+'</span>'):'';const nm=h.name?escapeHTML(String(h.name).slice(0,24)):short(h.address);return '<tr><td class="rank-id">'+(i+1)+'</td><td><span class="addr-cell" title="'+escapeHTML(h.address)+'">'+nm+'</span></td><td>'+tag+'</td><td class="'+(p>=0?'up':'down')+'">'+money(p)+'</td><td>'+money(h.buy_volume)+'</td><td>'+money(h.sell_volume)+'</td></tr>'}).join('');
-        html+='<div class="panel" style="margin-bottom:12px"><div class="panel-head"><h2>REAL-TIME TOP TRADERS</h2><span>'+(smTraders.list_updated_at?(' '+timeAgo(smTraders.list_updated_at)+''):'')+'</span></div><div class="table-scroll"><table class="market-table"><thead><tr><th>#</th><th>TRADER</th><th>TAG</th><th>PROFIT</th><th>BUY</th><th>SELL</th></tr></thead><tbody>'+rows+'</tbody></table></div><p style="font-size:10px;opacity:.55;margin:6px 12px 10px">：（）· 🧠 = （）</p></div>';
+        html+='<div class="panel" style="margin-bottom:12px"><div class="panel-head"><h2>REAL-TIME TOP TRADERS</h2><span>'+(smTraders.list_updated_at?(' '+timeAgo(smTraders.list_updated_at)+''):'')+'</span></div><div class="table-scroll"><table class="market-table"><thead><tr><th>#</th><th>TRADER</th><th>TAG</th><th>PROFIT</th><th>BUY</th><th>SELL</th></tr></thead><tbody>'+rows+'</tbody></table></div><p style="font-size:10px;opacity:.55;margin:6px 12px 10px">:  ()· 🧠 =  ()</p></div>';
       }else{
-        html+='<div class="empty-page" style="padding:16px"><b> Top </b><p style="font-size:11px">（/），。</p></div>';
+        html+='<div class="empty-page" style="padding:16px"><b> Top </b><p style="font-size:11px"> (/), .</p></div>';
       }
       if(smMatched.length){
         const rows=smMatched.map(h=>{const dir=h.direction||(h.side==='buy'?'in':'out');const note=h.note||'Smart Money';return '<tr><td><span class="addr-cell" title="'+escapeHTML(h.address)+'">'+short(h.address)+'</span></td><td><span class="sm-chip">'+escapeHTML(note)+'</span></td><td class="'+(dir==='in'?'up':'down')+'">'+(dir==='in'?'In(Buy)':'Out(Sell)')+'</td><td class="warn">'+money(h.usd)+'</td></tr>'}).join('');
         html+='<div class="panel"><div class="panel-head"><h2>SMART MONEY LIST MATCH</h2><span>'+smMatched.length+' MATCHED · ON-CHAIN</span></div><div class="table-scroll"><table class="market-table"><thead><tr><th>WALLET</th><th>Note</th><th>Side</th><th>USD</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
       }
-      slot.innerHTML=html||('<div class="empty-page" style="padding:20px"><b>TokenSmart Money</b><p>：Solana Smart Money '+smSolCount+'  +  EVM Smart Wallet。</p></div>');
+      slot.innerHTML=html||('<div class="empty-page" style="padding:20px"><b>TokenSmart Money</b><p>: Solana Smart Money '+smSolCount+'  +  EVM Smart Wallet.</p></div>');
     }).catch(()=>{});
-    // Holders \u6a21\u5757\u5de5\u5177（GMGN \u4f18\u5148）
+
     const hPct=h=>h.percent!=null?Number(h.percent):(h.pct!=null?Number(h.pct)*100:null);
     const hNet=h=>{const n=Number(h.netflow_usd);return Number.isFinite(n)?n:null};
     const fmtAmt=n=>{if(n==null||!Number.isFinite(Number(n)))return'—';const v=Number(n);return v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(2)+'K':v.toLocaleString('en-US',{maximumFractionDigits:2})};
     const holderMetric=(k,v,cls='')=>`<div class="holder-metric"><span>${k}</span><b class="${cls}">${v}</b></div>`;
-    const hTag=h=>{const t=[];if(h.smart)t.push(`<span class="h-tag smart" title="Smart Money：\u540d\u5355\u5339\u914d\u6216\u884c\u4e3a\u89c4\u5219（Net Flow+Buy\u4e3a\u4e3b）">🧠 ${escapeHTML(h.smart_note||'Smart Money')}</span>`);if(h.exchange)t.push(`<span class="h-tag exch" title="${escapeHTML(h.exchange)}">${escapeHTML(String(h.exchange).slice(0,10))}</span>`);if(h.is_new)t.push('<span class="h-tag new">NEW</span>');if(h.is_suspicious)t.push('<span class="h-tag sus">Suspicious</span>');const nf=hNet(h);if(nf!=null&&nf!==0)t.push(`<span class="h-tag ${nf>0?'up':'down'}">${nf>0?'Accumulating':'Reducing'}</span>`);return t.join('')};
-    const holderRow=(h,i)=>`<tr data-haddr="${escapeHTML(h.address)}"><td class="h-rank">${i+1}</td><td class="h-addr-cell"><a class="h-addr" href="${escapeHTML(exUrl)}${addrPath}${encodeURIComponent(h.address)}" target="_blank" rel="noreferrer" title="${escapeHTML(h.address)}">${short(h.address)}</a><button class="h-copy" data-copy="${escapeHTML(h.address)}" title="Copy address">⧉</button></td><td class="h-amt">${fmtAmt(h.balance)}</td><td class="h-pct-cell"><div class="h-pct"><i style="width:${Math.min(100,hPct(h)||0)}%"></i></div><b>${hPct(h)!=null?hPct(h).toFixed(2)+'%':'—'}</b></td><td class="h-usd">${money(h.usd)}</td><td class="h-tags">${hTag(h)}<button class="h-tag-btn" data-smart-tag="${escapeHTML(h.address)}" data-smart-note="${escapeHTML(h.smart_note||'')}" title="\u4eba\u5de5\u6807\u8bb0Smart MoneyAddress">${h.smart?'Edit Label':'+ Smart Money'}</button></td></tr>`;
-    const holdersEmpty='Collecting holders…<br><span style="opacity:.5;font-size:11px">On-ChainData is not cached yet，Automatic retry pending</span>';
-    const fillHolders=(gmgnHolders,holderStats,gmgnSec)=>{
+    const hTag=h=>{const t=[];if(h.smart)t.push(`<span class="h-tag smart" title="Wallet matches a tracked address or net-buying pattern">🧠 ${escapeHTML(h.smart_note||'Smart Money')}</span>`);if(h.exchange)t.push(`<span class="h-tag exch" title="${escapeHTML(h.exchange)}">${escapeHTML(String(h.exchange).slice(0,10))}</span>`);if(h.is_new)t.push('<span class="h-tag new">NEW</span>');if(h.is_suspicious)t.push('<span class="h-tag sus">Suspicious</span>');const nf=hNet(h);if(nf!=null&&nf!==0)t.push(`<span class="h-tag ${nf>0?'up':'down'}">${nf>0?'Accumulating':'Reducing'}</span>`);return t.join('')};
+    const holderRow=(h,i)=>`<tr data-haddr="${escapeHTML(h.address)}"><td class="h-rank">${i+1}</td><td class="h-addr-cell"><a class="h-addr" href="${escapeHTML(exUrl)}${addrPath}${encodeURIComponent(h.address)}" target="_blank" rel="noreferrer" title="${escapeHTML(h.address)}">${short(h.address)}</a><button class="h-copy" data-copy="${escapeHTML(h.address)}" title="Copy address">⧉</button></td><td class="h-amt">${fmtAmt(h.balance)}</td><td class="h-pct-cell"><div class="h-pct"><i style="width:${Math.min(100,hPct(h)||0)}%"></i></div><b>${hPct(h)!=null?hPct(h).toFixed(2)+'%':'—'}</b></td><td class="h-usd">${money(h.usd)}</td><td class="h-tags">${hTag(h)}<button class="h-tag-btn" data-smart-tag="${escapeHTML(h.address)}" data-smart-note="${escapeHTML(h.smart_note||'')}" title="Manually labeled wallet">${h.smart?'Edit Label':'+ Smart Money'}</button></td></tr>`;
+    const holdersEmpty='Collecting holders…<br><span style="opacity:.5;font-size:11px">On-ChainData is not cached yet, Automatic retry pending</span>';
+    const fillHolders=(chainHolders,holderStats,chainSec)=>{
       if(!root.isConnected)return;
       const tb=root.querySelector('#holderBody');
-      const src=gmgnHolders.slice(0,20);
+      const src=chainHolders.slice(0,20);
       const hasStats=holderStats&&(holderStats.holders!=null||holderStats.top10_percent!=null);
-      const hTop10=holderStats&&holderStats.top10_percent!=null?Number(holderStats.top10_percent):(gmgnSec&&gmgnSec.top_10_holder_rate!=null?Number(gmgnSec.top_10_holder_rate)*100:null);
+      const hTop10=holderStats&&holderStats.top10_percent!=null?Number(holderStats.top10_percent):(chainSec&&chainSec.top_10_holder_rate!=null?Number(chainSec.top_10_holder_rate)*100:null);
       const hBundler=holderStats&&holderStats.bundler_holders!=null?Number(holderStats.bundler_holders):null;
       const hInfPct=holderStats&&holderStats.influencer_percent!=null?(Number(holderStats.influencer_percent)*100):null;
       const head=root.querySelector('#holdersHead');
-      if(head)head.textContent=`TOP ${Math.min(20,src.length)} · On-Chain\u6570\u636e · 60S AUTO`;
+      if(head)head.textContent=`TOP ${Math.min(20,src.length)} · On-chain data · 60S AUTO`;
       const extra=root.querySelector('#holderExtra');
       if(extra)extra.innerHTML=`${hTop10!=null?`TOP10 Concentration <b class="${hTop10>=30?'warn':''}">${hTop10.toFixed(2)}%</b>`:''}${hBundler!=null?` · Bundled Wallets <b>${hBundler.toLocaleString('en-US')}</b>`:''}${hInfPct!=null?` · Influencer Share <b>${hInfPct.toFixed(3)}%</b>`:''}`;
       if(tb&&src.length){
@@ -432,13 +425,13 @@ export async function renderToken(root,route){
             if(!r?.ok)throw new Error(r?.message||'Save failed');
             const h=src.find(x=>x.address===b.dataset.smartTag);
             if(h){h.smart=true;h.smart_note=note.trim()}
-            fillHolders(src,holderStats,gmgnSec);
+            fillHolders(src,holderStats,chainSec);
           }catch(e){window.alert(e.message||'Failed to save label');b.disabled=false;b.textContent=old}
         });
         const qv=holderSearch?holderSearch.value.trim().toLowerCase():'';
         if(qv)tb.querySelectorAll('tr[data-haddr]').forEach(tr=>{tr.style.display=String(tr.dataset.haddr).toLowerCase().includes(qv)?'':'none'});
       }
-      if(tb&&!src.length&&(hasStats||gmgnHolders.length===0)){
+      if(tb&&!src.length&&(hasStats||chainHolders.length===0)){
         tb.innerHTML=`<tr><td colspan="6" class="cg-empty">${holdersEmpty}</td></tr>`;
       }
       if(hasStats){
@@ -460,31 +453,31 @@ export async function renderToken(root,route){
         ${secRow('Blacklist', sec.is_blacklist)}
         ${secRow('Ownership Renounced', sec.is_renounced)}
         ${secRow('Open Source', sec.is_open_source)}
-        ${secRow('Buy\u7a0e', sec.buy_tax!=null?sec.buy_tax+'%':null)}
-        ${secRow('Sell\u7a0e', sec.sell_tax!=null?sec.sell_tax+'%':null)}
+        ${secRow('Buy tax', sec.buy_tax!=null?sec.buy_tax+'%':null)}
+        ${secRow('Sell tax', sec.sell_tax!=null?sec.sell_tax+'%':null)}
         ${secRow('Top10 Concentration', sec.top_10_holder_rate!=null?(Number(sec.top_10_holder_rate)*100).toFixed(1)+'%':null)}
         ${secRow('Burn Ratio', sec.burn_ratio!=null?sec.burn_ratio+'%':null)}
       </div></section>`;
     };
-    gmgnTask.then((g)=>{
+    tokenDataTask.then((g)=>{
       if(!root.isConnected)return;
-      fillHolders(g.gmgnHolders,g.holderStats,g.gmgnSec);
-      if(g.gmgnPools.length){poolsFilledByGmgn=true;fillPools(g.gmgnPools,[])}
+      fillHolders(g.chainHolders,g.holderStats,g.chainSec);
+      if(g.chainPools.length){poolsFilledByProvider=true;fillPools(g.chainPools,[])}
       const slot=root.querySelector('#smSlot');
-      if(slot&&g.gmgnSm.length){
-        const rows=g.gmgnSm.map(h=>{const dir=h.direction||(h.side==='buy'?'in':'out');const note=h.note||'Smart Money';return `<tr><td><span class="addr-cell" title="${escapeHTML(h.address)}">${short(h.address)}</span></td><td><span class="sm-chip">${escapeHTML(note)}</span></td><td class="${dir==='in'?'up':'down'}">${dir==='in'?'In(Buy)':'Out(Sell)'}</td><td class="warn">${money(h.usd)}</td></tr>`}).join('');
+      if(slot&&g.trackedWallets.length){
+        const rows=g.trackedWallets.map(h=>{const dir=h.direction||(h.side==='buy'?'in':'out');const note=h.note||'Smart Money';return `<tr><td><span class="addr-cell" title="${escapeHTML(h.address)}">${short(h.address)}</span></td><td><span class="sm-chip">${escapeHTML(note)}</span></td><td class="${dir==='in'?'up':'down'}">${dir==='in'?'In(Buy)':'Out(Sell)'}</td><td class="warn">${money(h.usd)}</td></tr>`}).join('');
         slot.innerHTML=`<div class="table-scroll"><table class="market-table"><thead><tr><th>WALLET</th><th>Note</th><th>Side</th><th>USD</th></tr></thead><tbody>${rows}</tbody></table></div>`;
         const sh=root.querySelector('#smHead');
-        if(sh)sh.textContent=`${g.gmgnSm.length} MATCHED · On-Chain\u6570\u636e`;
+        if(sh)sh.textContent=`${g.trackedWallets.length} MATCHED · On-chain data`;
       }
-      fillSec(g.gmgnSec);
+      fillSec(g.chainSec);
     }).catch(()=>{});
     cnoteTask.then((cn)=>{
       if(!root.isConnected||!cn||!cn.note)return;
       const np=root.querySelector('#noteText');
       if(np)np.textContent=cn.note;
     }).catch(()=>{});
-    // Holders \u4ea4\u4e92：Search + Refresh + 60s \u8f6e\u8be2
+
     const holderBody=root.querySelector('#holderBody');
     const holderSearch=root.querySelector('#holderSearch');
     if(holderBody&&holderSearch){
@@ -496,9 +489,9 @@ export async function renderToken(root,route){
     const refreshHolders=async()=>{
       if(!isContract||!root.isConnected)return;
       let hd=null,hs=null,gs=null;
-      try{const gh=await api.gmgnHolders(chain,address,20).catch(()=>null);if(gh&&gh.ok&&asArray(gh.data).length)hd=asArray(gh.data)}catch{}
+      try{const gh=await api.chainHolders(chain,address,20).catch(()=>null);if(gh&&gh.ok&&asArray(gh.data).length)hd=asArray(gh.data)}catch{}
       try{const st=await api.holderStats(chain,address).catch(()=>null);if(st&&st.ok)hs=st}catch{}
-      try{const gsec=await api.gmgnSecurity(chain,address).catch(()=>null);if(gsec&&gsec.ok)gs=gsec.data}catch{}
+      try{const gsec=await api.chainSecurity(chain,address).catch(()=>null);if(gsec&&gsec.ok)gs=gsec.data}catch{}
       if(!hd&&!hs&&!gs)return;
       fillHolders(hd||[],hs||null,gs||null);
       fillSec(gs);
@@ -507,7 +500,7 @@ export async function renderToken(root,route){
     if(hrBtn)hrBtn.onclick=()=>{const t=hrBtn.textContent;hrBtn.disabled=true;hrBtn.textContent='Refreshing…';refreshHolders().finally(()=>{hrBtn.disabled=false;hrBtn.textContent=t})};
     if(isContract)timer=setInterval(refreshHolders,60000);
     renderAIRail();
-    // On-Chain\u6570\u636e\u81ea\u52a8\u8865\u5168：Large Transfers\u9996\u6b21\u672a\u547dMedium\u7f13\u5b58\u65f6，\u540e\u53f0 monitor \u9884\u70ed\u5b8c\u6210\u540e\u81ea\u52a8\u586b\u5145
+
     if(isContract&&isEvm&&(!transfers||!transfers.length)){
       let _tries=0;
       const _iv=setInterval(async()=>{
@@ -516,7 +509,7 @@ export async function renderToken(root,route){
           const _d=await api.tokenSnapshot(chain,address);
           const _tr=root.querySelector('[data-body="transfers"] tbody');
           const _ts=asArray(_d.transfers);
-          if(_tr&&_ts.length){_tr.innerHTML=_ts.slice(0,8).map(e=>`<tr><td>${timeStr(e.time)}</td><td>${short(e.from)} → ${short(e.to)}</td><td>${Number(e.amount||0).toLocaleString('zh-CN',{maximumFractionDigits:4})}</td><td class="warn">${money(e.usd)}</td><td><a class="tx-link" href="${escapeHTML(exUrl)}/tx/${escapeHTML(e.tx)}" target="_blank" rel="noreferrer">View</a></td></tr>`).join('');clearInterval(_iv);return;}
+          if(_tr&&_ts.length){_tr.innerHTML=_ts.slice(0,8).map(e=>`<tr><td>${timeStr(e.time)}</td><td>${short(e.from)} → ${short(e.to)}</td><td>${Number(e.amount||0).toLocaleString('en-US',{maximumFractionDigits:4})}</td><td class="warn">${money(e.usd)}</td><td><a class="tx-link" href="${escapeHTML(exUrl)}/tx/${escapeHTML(e.tx)}" target="_blank" rel="noreferrer">View</a></td></tr>`).join('');clearInterval(_iv);return;}
         }catch(e){}
         if(_tries>=8)clearInterval(_iv);
       },8000);
@@ -529,11 +522,11 @@ export async function renderToken(root,route){
       error: e.message,
       retryLabel: 'Click to retry',
       dataSources: [
-        { name: 'aicion',    desc: 'AICoin \u667a\u80fd\u884c\u60c5 / TokenSearch',                url: 'https://www.aicoin.com/search?key=' + query,        statusClass: 'error',   statusLabel: 'No match' },
-        { name: 'cmc',       desc: 'CoinMarketCap Token Page / Search',                url: 'https://coinmarketcap.com/zh/search/?q=' + query,  statusClass: 'error',   statusLabel: 'Query failed' },
-        { name: 'derivatives', desc: 'Derivatives / Perpetual Futures / Block Trades',   url: 'https://www.coinglass.com/zh/search?keyword=' + query, statusClass: 'loading', statusLabel: 'Available' }
+        { name: 'Asset search',    desc: 'Market search',                url: profile.routes.assetSearch + query,        statusClass: 'error',   statusLabel: 'No match' },
+        { name: 'Asset directory',       desc: 'Asset details and search',                url: profile.routes.assetDirectory + query,  statusClass: 'error',   statusLabel: 'Query failed' },
+        { name: 'derivatives', desc: 'Derivatives / Perpetual Futures / Block Trades',   url: profile.routes.futuresSearch + query, statusClass: 'loading', statusLabel: 'Available' }
       ],
-      extraNote: '\u8be5\u8d44\u4ea7\u4e0d\u5728\u5185\u7f6e\u884c\u60c5\u5e93，\u53ef\u5728\u4e0a\u8ff0\u5e73\u53f0\u624b\u52a8SearchContract Address\u6216\u5e01\u79cdSymbolView\u8be6\u60c5'
+      extraNote: 'This asset is outside the directory. Search by contract address or ticker.'
     });
     root.innerHTML = cardHtml;
     const card = root.querySelector('.collapse-card');
