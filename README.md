@@ -55,6 +55,8 @@ A 15-minute breakout can occur during a daily downtrend. When comparing signals,
 
 Open **Account Center** to see your membership and your remaining Assistant research allowance. Connect your wallet and sign the sign-in message. AITRA checks the eligible NFT collections on chain, lists the badges the wallet holds and applies the highest eligible tier. Signing in requires no transaction or token approval.
 
+The staging Account Center also includes an email sign-in option awaiting activation. Wallet signatures continue to determine eligibility for NFT benefits. Watchlists and conversation history in staging belong to the verified test wallet.
+
 | Membership NFT | Daily Assistant research allowance |
 | --- | ---: |
 | Pioneer | 30 |
