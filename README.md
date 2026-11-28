@@ -1,55 +1,26 @@
-# AITRACEROOT V2
+[![AITRACEROOT V3 — Market research terminal](docs/v3/cover.png)](https://aitraceroot.pro/v2/)
 
-> AI-native crypto market and on-chain intelligence terminal.
+<p align="center">
+  <a href="https://aitraceroot.pro/v2/"><strong>Open the terminal</strong></a> &nbsp;·&nbsp;
+  <a href="https://aitraceroot.com/">Website</a> &nbsp;·&nbsp;
+  <a href="docs/v3/README.md">简体中文</a>
+</p>
 
-AITRACEROOT turns fragmented market, derivatives, wallet and risk data into one decision surface for crypto researchers and active traders. The terminal combines multi-chain discovery, Smart Money tracking, contract risk signals, derivatives context and an AI research assistant in a fast installable web application.
+# AITRACEROOT V3
 
-## BNB Chain integration
+A research workspace for following crypto markets and US equities. Start with a price move, check what changed around it, and ask AITRA a follow-up in the same conversation.
 
-AITRACEROOT is built for the BNB Chain ecosystem and supports BSC, also known as BNB Smart Chain. Its public product scope covers market analysis, on-chain data, wallet analysis and risk monitoring across supported assets and networks.
+## What you can explore
 
-## Why it matters
+| Workspace | A question to start with |
+| --- | --- |
+| **Markets** | How did price and volume change over the same period? |
+| **Derivatives** | Did open interest rise as the price moved, or did it fall? |
+| **Strategy Center** | Where did a signal appear on the chart, and on which timeframe? |
+| **AITRA Agent** | Which recent headlines mention this asset, and when were they published? |
 
-Crypto research is still split across explorers, charting tools, social feeds and spreadsheets. AITRACEROOT reduces that context switching with a unified workflow: discover an asset, validate its market structure, inspect wallet behavior, check contract risk, then continue the investigation with an AI assistant.
+## A research session
 
-## Product surfaces
+**“BTC moved overnight. Did open interest move with it?”**
 
-- Market overview and token discovery
-- Multi-timeframe terminal charts
-- Smart Money and wallet intelligence
-- Contract and token risk workspace
-- Futures, funding and derivatives context
-- Alpha radar and watchlists
-- AI research assistant
-- Responsive PWA experience
-
-## Quick start
-
-```bash
-npm ci
-npm test
-npm run build
-npm run preview
-```
-
-The preview server prints the local URL. Production output is generated in `dist/v2`.
-
-## Protection model
-
-The browser bundle is not treated as a secret boundary. Production builds use minification, tree shaking, hashed assets and targeted obfuscation to increase reverse-engineering cost. API credentials, proprietary scoring weights and provider orchestration belong on the server and are intentionally excluded from this repository. See [Security Architecture](docs/SECURITY-ARCHITECTURE.md).
-
-## Architecture
-
-The frontend uses native ES modules with a small state layer, route-level page modules, isolated services and reusable terminal components. Build output is deterministic and content-addressed. See [Architecture](docs/ARCHITECTURE.md) and [Data Flow](docs/DATA-FLOW.md).
-
-## Event kit
-
-Materials for hackathons, grants and ecosystem quests are under `docs/event/`, including a submission draft, demo script, judging map and roadmap.
-
-## Status
-
-This repository is a public showcase edition. Live providers and private backend intelligence modules are operated separately. Nothing here is financial advice.
-
-## License
-
-Copyright © 2026 AITRACEROOT. Source-available under the terms in [LICENSE](LICENSE).
+Compare the two over the same window. Then ask AITRA for the timestamps of any relevant headlines. That gives you a sequence of events to investigate before drawing a conclusion.
