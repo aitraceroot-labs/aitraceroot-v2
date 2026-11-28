@@ -32,7 +32,7 @@ npm run build
 npm run preview
 ```
 
-The preview server prints the local URL. Production output is generated in `dist/v2`.
+The default preview links to the hosted terminal. For an operator build, follow the [deployment guide](docs/DEPLOYMENT.md). Production output is generated in `dist/v2`.
 
 ## Protection model
 

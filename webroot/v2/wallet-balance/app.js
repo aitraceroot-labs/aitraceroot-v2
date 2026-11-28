@@ -1,40 +1,4 @@
-const CHAINS = {
-  ethereum: {
-    name: "Ethereum",
-    symbol: "ETH",
-    decimals: 18,
-    rpc: ["https://ethereum-rpc.publicnode.com", "https://cloudflare-eth.com", "https://eth.llamarpc.com"],
-    explorer: "https://etherscan.io/address/"
-  },
-  bsc: {
-    name: "BNB Smart Chain",
-    symbol: "BNB",
-    decimals: 18,
-    rpc: ["https://bsc-rpc.publicnode.com", "https://bsc-dataseed.binance.org", "https://1rpc.io/bnb"],
-    explorer: "https://bscscan.com/address/"
-  },
-  polygon: {
-    name: "Polygon",
-    symbol: "POL",
-    decimals: 18,
-    rpc: ["https://polygon-bor-rpc.publicnode.com", "https://polygon-rpc.com", "https://polygon.drpc.org"],
-    explorer: "https://polygonscan.com/address/"
-  },
-  arbitrum: {
-    name: "Arbitrum One",
-    symbol: "ETH",
-    decimals: 18,
-    rpc: ["https://arbitrum-one-rpc.publicnode.com", "https://arb1.arbitrum.io/rpc"],
-    explorer: "https://arbiscan.io/address/"
-  },
-  base: {
-    name: "Base",
-    symbol: "ETH",
-    decimals: 18,
-    rpc: ["https://base-rpc.publicnode.com", "https://mainnet.base.org"],
-    explorer: "https://basescan.org/address/"
-  }
-};
+const CHAINS = globalThis.AITRA_CLIENT?.balanceNetworks || {};
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#balance-form");
@@ -129,58 +93,59 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const wallet = $("#wallet").value.trim();
   const chain = CHAINS[$("#chain").value];
+  if (!chain) return setStatus("Balance lookup is unavailable for this network.", "error");
   const token = $("#token").value.trim();
 
   if (!isAddress(wallet)) {
     resultCard.classList.remove("visible");
-    setStatus("请输入有效的 EVM 钱包地址（0x 开头，共 42 个字符）。", "error");
+    setStatus("Enter a valid EVM wallet address (0x followed by 40 hex digits).", "error");
     $("#wallet").focus();
     return;
   }
   if (token && !isAddress(token)) {
     resultCard.classList.remove("visible");
-    setStatus("Token 合约地址格式不正确。", "error");
+    setStatus("Enter a valid token contract address.", "error");
     $("#token").focus();
     return;
   }
 
   submitButton.disabled = true;
-  submitButton.textContent = "查询中…";
+  submitButton.textContent = "Checking…";
   resultCard.classList.remove("visible");
-  setStatus("正在读取 " + chain.name + " 链上数据…");
+  setStatus("Reading data on " + chain.name + "…");
 
   try {
     const rawNative = await rpcCall(chain, "eth_getBalance", [wallet, "latest"]);
     const native = formatUnits(rawNative, chain.decimals);
     $("#result-chain").textContent = chain.name;
     $("#result-address").textContent = wallet;
-    $("#checked-at").textContent = "刚刚 · " + new Date().toLocaleString();
+    $("#checked-at").textContent = "Checked at " + new Date().toLocaleString("en-US");
     nativeBalance.textContent = native;
     nativeUnit.textContent = chain.symbol;
-    nativeNote.textContent = "原生币余额 · " + rawNative;
-    setState(nativeState, BigInt(rawNative) > 0n, BigInt(rawNative) > 0n ? "有原生币余额" : "原生币余额为 0");
+    nativeNote.textContent = "Native balance · " + rawNative;
+    setState(nativeState, BigInt(rawNative) > 0n, BigInt(rawNative) > 0n ? "Native balance found" : "Zero native balance");
 
     if (token) {
       const tokenData = await readToken(chain, wallet, token);
       const tokenRaw = tokenData.raw;
       tokenBalance.textContent = formatUnits(tokenRaw, tokenData.decimals);
       tokenUnit.textContent = tokenData.symbol;
-      tokenNote.textContent = "ERC‑20 合约 · " + shortAddress(token);
-      setState(tokenState, tokenRaw > 0n, tokenRaw > 0n ? "有代币余额" : "代币余额为 0");
+      tokenNote.textContent = "ERC-20 contract · " + shortAddress(token);
+      setState(tokenState, tokenRaw > 0n, tokenRaw > 0n ? "Token balance found" : "Zero token balance");
       tokenBalanceBox.style.display = "";
     } else {
       tokenBalanceBox.style.display = "none";
     }
 
     resultCard.classList.add("visible");
-    setStatus("查询完成。数据来自公开只读 RPC，不会发起任何交易。", "success");
+    setStatus("Balance check complete. No transaction was submitted.", "success");
   } catch (error) {
     resultCard.classList.remove("visible");
-    const detail = (error && error.message) || "未知网络错误";
-    setStatus("查询失败：" + detail + "。请稍后重试，或更换网络节点。", "error");
+    const detail = (error && error.message) || "Unknown network error";
+    setStatus("Balance check failed: " + detail + ". Retry later or select another network.", "error");
   } finally {
     submitButton.disabled = false;
-    submitButton.textContent = "查询余额";
+    submitButton.textContent = "Check balance";
   }
 });
 

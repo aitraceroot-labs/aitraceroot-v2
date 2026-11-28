@@ -55,7 +55,7 @@ async function render() {
     if(generation===renderGeneration) showErrorBoundary(error);
   }
 }
-addEventListener('popstate',()=>{void render()});
+addEventListener('popstate',()=>{if(globalThis.AITRA_CLIENT)void render()});
 addEventListener('error',event=>{
   console.error('Unhandled window error',event.error||event.message);
   showErrorBoundary(event.error||new Error(event.message||'Unknown script error'));
@@ -76,8 +76,13 @@ addEventListener('unhandledrejection',event=>{
   clearTimeout(toast._t);
   toast._t=setTimeout(()=>{toast.remove()},4000);
 });
-installTerminalVisuals();
-void runTerminalStartup().then(render);
-registerZhObserver();
-onChangeLang(()=>{ void render(); });
+if (globalThis.AITRA_CLIENT) {
+  installTerminalVisuals();
+  void runTerminalStartup().then(render);
+  registerZhObserver();
+  onChangeLang(()=>{ void render(); });
+} else {
+  const root = document.querySelector('#app');
+  root.innerHTML = '<main class="empty-page"><h1>AITRACEROOT Terminal</h1><p>Explore market activity, on-chain research and wallet analytics in the hosted terminal.</p><a class="terminal-btn primary" href="https://aitraceroot.pro/v2/">Open the terminal</a></main>';
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/v2/sw.js', {scope:'/v2/'}).catch(()=>{});

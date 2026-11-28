@@ -1,9 +1,10 @@
-// Token\u8be6\u60c5\u4fa7\u8fb9\u62bd\u5c49（\u53c2\u7167 GeckoTerminal \u98ce\u683c · \u79fb\u52a8\u7aef\u5e95\u90e8\u62bd\u5c49）
-import {createChart, ColorType, CrosshairMode, LineStyle} from '../vendor/lightweight-charts.standalone.production.mjs';
+import {profile} from '../services/deployment.js';
+
+import {createChart, ColorType, CrosshairMode, LineStyle} from 'lightweight-charts';
 import {money,compact,percent,escapeHTML} from '../utils/format.js';
 
 const _chainName={bsc:'BSC',eth:'Ethereum',base:'BASE',arbitrum:'Arbitrum',polygon:'POLYGON',solana:'Solana'};
-const _explorer={bsc:'https://bscscan.com',eth:'https://etherscan.io',base:'https://basescan.org',arbitrum:'https://arbiscan.io',polygon:'https://polygonscan.com',solana:'https://solscan.io'};
+const _explorer=profile.explorers;
 const _state={open:false,project:null,chart:null,ro:null,escBound:false};
 
 function _ensureRoot(){let r=document.getElementById('token-detail-panel-root');if(!r){r=document.createElement('div');r.id='token-detail-panel-root';document.body.appendChild(r)}return r}
@@ -11,7 +12,7 @@ function _esc(e){if(e.key==='Escape'&&_state.open)close()}
 function _ensureEsc(){if(!_state.escBound){addEventListener('keydown',_esc);_state.escBound=true}}
 function _fmtTime(t){if(!t)return'—';const d=new Date(t*1000);return`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
 
-async function _dsTokens(addr){try{const r=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+addr.toLowerCase(),{headers:{'User-Agent':'Mozilla/5.0'}});if(!r.ok)return{};const d=await r.json();const pairs=d.pairs||[];if(!pairs.length)return{};const best=pairs.slice().sort((a,b)=>Number((b.liquidity||{}).usd||0)-Number((a.liquidity||{}).usd||0))[0];return{best,pairs:pairs.slice(0,5)}}catch{return{}}}
+async function _dsTokens(addr){try{const r=await fetch(profile.routes.tokenPairs+addr.toLowerCase(),{headers:{'User-Agent':'Mozilla/5.0'}});if(!r.ok)return{};const d=await r.json();const pairs=d.pairs||[];if(!pairs.length)return{};const best=pairs.slice().sort((a,b)=>Number((b.liquidity||{}).usd||0)-Number((a.liquidity||{}).usd||0))[0];return{best,pairs:pairs.slice(0,5)}}catch{return{}}}
 async function _apiTokenSnapshot(chain,addr){try{const r=await fetch(`/api/monitor?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(addr)}`);if(!r.ok)return{};return r.json()}catch{return{}}}
 async function _apiTrades(chain,token){const r=await fetch(`/api/token/trades?chain=${encodeURIComponent(chain)}&token=${encodeURIComponent(token)}`);if(!r.ok)return{trades:[]};return r.json()}
 async function _apiKline(chain,token,tf,limit){const r=await fetch(`/api/kline?symbol=${encodeURIComponent(token)}&chain=${encodeURIComponent(chain)}&tf=${encodeURIComponent(tf)}&limit=${limit}`);if(!r.ok)return{candles:[]};return r.json().catch(()=>({candles:[]}))}
@@ -21,8 +22,8 @@ function _renderHeader(p,best){
   const vol=best?.volume?.h24??p.volume_24h;
   const mcap=best?.fdv??best?.marketCap??p.fdv;
   const pc=best?.priceChange?.h24??p.price_change_24h;
-  const explorer=_explorer[p.chain]||'https://etherscan.io';
-  const tokenUrl=(best?.url)||`https://dexscreener.com/${p.chain||'ethereum'}/${p.token}`;
+  const explorer=_explorer[p.chain]||profile.explorers.eth;
+  const tokenUrl=(best?.url)||`${profile.routes.marketPage}${p.chain||'ethereum'}/${p.token}`;
   const chainName=_chainName[p.chain]||(p.chain||'').toUpperCase();
   const buys=p.buys_24h,sells=p.sells_24h;
   return `<div style="display:flex;align-items:flex-start;gap:12px;padding:16px;border-bottom:1px solid rgba(128,128,128,.15);position:sticky;top:0;background:#0b0f16;z-index:1">
