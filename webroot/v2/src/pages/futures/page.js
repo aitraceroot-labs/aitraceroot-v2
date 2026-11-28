@@ -1,3 +1,4 @@
+import {profile} from '../../services/deployment.js';
 import {api} from '../../services/api.js';
 import {money,compact,percent,number,escapeHTML} from '../../utils/format.js';
 import {renderAIRail} from '../../layouts/terminal-layout.js';
@@ -5,14 +6,11 @@ import {asArray,asObject,isMounted} from '../../utils/safe.js';
 import {skeleton} from '../../utils/render.js';
 
 // ══════════════════════════════════════════════════════════════════
-// Futures Terminal · ON-CHAIN DERIVATIVES NEXUS ON-CHAIN \u4e3b\u7ec8\u7aef + GLOBAL EXCHANGE DERIVATIVES MONITOR CEX Reference
-// Data Source：ON-CHAIN DERIVATIVES NEXUS On-Chain\u6c38\u7eed\u6570\u636e（\u514d\u8d39·\u514dKey·CORS \u5168\u5f00·On-Chain\u53ef\u9a8c\u8bc1）
-//         + \u540e\u7aef GLOBAL EXCHANGE DERIVATIVES MONITOR \u9762\u677f（CEX \u5bf9\u7167，\u964d\u7ea7\u4e0d\u963b\u585e Page\u9762）
-// 2026-08-09 \u91cd\u6784：\u4ea7\u54c1\u91cd\u5fc3\u4e3aOn-Chain DEX \u6570\u636e，CEX Contract\u4f5c\u4e3a\u53c2\u8003\u5bf9\u7167
+
 // ══════════════════════════════════════════════════════════════════
 
-const HL_BASE = 'https://api.hyperliquid.xyz/info';
-const HL_WS = 'wss://api.hyperliquid.xyz/ws';
+const HL_BASE = profile.routes.perpInfo;
+const HL_WS = profile.routes.perpStream;
 
 const funding=v=>v==null?'—':(Number(v)*100).toFixed(4)+'%';
 const cgFunding=v=>v==null?'—':Number(v).toFixed(4)+'%';
@@ -20,7 +18,7 @@ const pct=(v,digits=2)=>v==null?'—':(Number(v)*100).toFixed(digits)+'%';
 const ratio=v=>v==null?'—':Number(v).toFixed(2);
 const hlFunding=v=>v==null?'—':(Number(v)*100).toFixed(5)+'%';
 const hlMoney=v=>v==null?'—':compact(Number(v));
-// ON-CHAIN DERIVATIVES NEXUS POST \u8bf7\u6c42（\u6d4f\u89c8\u5668\u76f4\u8fde）
+
 async function hlPost(payload, timeout=15000){
   const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),timeout);
   try{
@@ -31,9 +29,6 @@ async function hlPost(payload, timeout=15000){
   finally{clearTimeout(t)}
 }
 
-// 2026-08-11 \u4fee\u590d（\u67e5\u6e05\u6e05\u5355 #4）：HL \u6570\u636e\u5feb\u7167\u5171\u4eab。
-// allMids \u8f7b\u91cf 5s TTL；metaAndAssetCtxs \u91cd\u578b 30s TTL。
-// refresh(5s) \u4e0e refreshHLPanel(30s) \u7edf\u4e00\u901a\u8fc7 hlSnapshot() \u53d6\u6570，\u907f\u514d\u6bcf 5s \u91cd\u590d\u62c9\u5168\u91cf\u5143\u6570\u636e。
 const _hlCache={mids:null,midsT:0,ctxs:null,ctxsT:0};
 const HL_MIDS_TTL=5000, HL_CTXS_TTL=30000;
 async function hlSnapshot(){
@@ -47,7 +42,7 @@ async function hlSnapshot(){
   return {mids:mm||_hlCache.mids, ctxs:cc||_hlCache.ctxs};
 }
 
-// horizontal bars（reuse clean styles）
+// horizontal bars (reuse clean styles)
 const bars=(rows,max=5,formatter=v=>compact(Number(v)||0),maxVal)=>`<div class="cg-bars">${asArray(rows).slice(0,max).map(x=>{const v=Number(x.value??x.usd??x.flow_usd??x.funding_rate??0)||0;const m=maxVal||Math.max(1,...asArray(rows).slice(0,max).map(r=>Math.abs(Number(r.value??r.usd??r.flow_usd??r.funding_rate??0)||0)));const w=Math.max(2,Math.min(100,Math.abs(v)/m*100));const tone=typeof x.tone==='number'?(x.tone>=0?'up':'down'):'warn';return`<div class="cg-bar-row"><span>${escapeHTML(x.label)}</span><div class="cg-bar-track"><i class="${tone}" style="width:${w}%"></i></div><b>${formatter(v)}</b></div>`}).join('')}</div>`;
 
 export async function renderFutures(root){
@@ -55,16 +50,15 @@ export async function renderFutures(root){
 
   root.innerHTML=skeleton({cards:0,panels:1,rows:3,cols:3});
   try{
-    // ── \u521d\u59cb\u5316：\u5e01\u79cd\u5217\u8868 = ON-CHAIN DERIVATIVES NEXUS \u6c38\u7eed universe（\u4f18\u5148）∪ watchboard Contract
+
     let hlMeta=null;
     try{hlMeta=await hlPost({type:'meta'})}catch(e){console.warn('HL meta failed',e)}
     const hlCoins=asArray(hlMeta?.universe).map(x=>String(x?.name||'').toUpperCase()).filter(Boolean);
     let wbCoins=[];try{wbCoins=asArray((await api.watchboard())?.coins).filter(c=>c?.has_futures&&String(c?.symbol||c?.label||'').split('(')[0].toUpperCase())}catch(e){console.warn('watchboard load failed',e)}
     const wbNames=wbCoins.map(c=>String(c?.symbol||c?.label||'').split('(')[0].toUpperCase());
-    const list=[...new Set([...hlCoins.slice(0,60),...wbNames])];  // \u524d60 AssetsHLContract + watchboard Contract
+    const list=[...new Set([...hlCoins.slice(0,60),...wbNames])];
     coin={symbol:list[0]||'BTC'};coins=list.map(s=>({symbol:s}));
 
-    // ── \u9996\u5c4f：HL \u5feb\u7167（\u5171\u4eab\u5feb\u7167，\u4e0d\u91cd\u590d\u62c9\u53d6）
     let mids={},ctxs=[];
     try{const snap=await hlSnapshot();mids=snap.mids||{};ctxs=Array.isArray(snap.ctxs)?snap.ctxs:[];hl.ok=!!(snap.mids&&snap.ctxs)}catch(e){hlErr=e.message;console.warn('HL snapshot failed',e)}
 
@@ -101,7 +95,7 @@ export async function renderFutures(root){
           <div class="cg-stat"><span>Whale Position Long/Short</span><b id="cgTop">—</b></div>
           <div class="cg-stat"><span>Whale Account Long/Short</span><b id="cgTopAcc">—</b></div>
           <div class="cg-stat"><span>OI 30M Change</span><b id="cgOiChg">—</b></div>
-          <div class="cg-stat"><span>Binance Funding</span><b id="cgFunding">—</b></div>
+          <div class="cg-stat"><span>Reference funding</span><b id="cgFunding">—</b></div>
         </div>
         <div class="cg-rows">
           <div class="cg-block"><div class="cg-block-title">OI Exchange Distribution</div><div id="cgOiEx"><div class="cg-empty">Waiting for data…</div></div></div>
@@ -115,7 +109,6 @@ export async function renderFutures(root){
       };
     };
 
-    // ── ON-CHAIN DERIVATIVES NEXUS \u4e3b\u7ec8\u7aefRefresh（Price/Funding/OI/\u8ba2\u5355\u7c3f/Trades）
     const refresh=async()=>{
       if(stopped||!isMounted(root)||!coin)return;
       const s=String(coin.symbol||'BTC').toUpperCase();
@@ -145,7 +138,6 @@ export async function renderFutures(root){
       }catch(e){console.warn('HL refresh failed',e);hlErr=e.message}
     };
 
-    // ── ON-CHAIN DERIVATIVES NEXUS All Markets\u9762\u677f（30s）：\u6392\u884c/\u6c47\u603b
     const refreshHLPanel=async()=>{
       if(stopped||!isMounted(root))return;
       try{
@@ -167,22 +159,21 @@ export async function renderFutures(root){
         const vlmEl=root.querySelector('#hlVlmEx');
         if(vlmEl)vlmEl.innerHTML=bars(rows.sort((a,b)=>b.vlm-a.vlm).slice(0,8).map(r=>({label:r.name,value:r.vlm,tone:1})),8,v=>compact(v));
         const stamp=root.querySelector('#hlStamp');if(stamp)stamp.textContent='ON-CHAIN DERIVATIVES NEXUS · '+new Date().toLocaleTimeString('en-US',{hour12:false});
-        // Derivatives\u96f7\u8fbe：\u7efc\u5408Funding\u6781\u503c\u4e0eTrades\u6d3b\u8dc3\u5ea6
+
         const maxAbs=Math.max(0.0001,...rows.map(r=>Math.abs(r.funding)));
         hl.riskScore=Math.min(100,Math.round(Math.max(0,(maxAbs-0.0001)*200000+Math.min(30,rows.length/3))));
         const riskEl=root.querySelector('#riskText');const riskScoreEl=root.querySelector('#riskScore');
         if(riskEl&&riskScoreEl){
           riskScoreEl.textContent=`${hl.riskScore} / 100`;
-          riskEl.textContent=maxAbs>0.001?`Extreme funding ${(maxAbs*100).toFixed(4)}%，Extreme leverage crowding detected.`:maxAbs>0.0003?`Elevated funding（${(maxAbs*100).toFixed(4)}%），Leverage sentiment is rising.`:'Current on-chain derivatives funding is stable.';
+          riskEl.textContent=maxAbs>0.001?`Extreme funding ${(maxAbs*100).toFixed(4)}%, Extreme leverage crowding detected.`:maxAbs>0.0003?`Elevated funding (${(maxAbs*100).toFixed(4)}%), Leverage sentiment is rising.`:'Current on-chain derivatives funding is stable.';
         }
       }catch(e){console.warn('HL panel failed',e)}
     };
 
-    // ── GLOBAL EXCHANGE DERIVATIVES MONITOR CEX Reference\u9762\u677f（\u4fdd\u6301\u539f\u903b\u8f91，\u4ec5\u6807\u6ce8\u53c2\u8003）
     const refreshCG=async()=>{
       if(stopped||!isMounted(root)||!coin)return;
       try{
-        const data=asObject(await api.coinglassTerminal(String(coin.symbol||'BTC').toUpperCase()));
+        const data=asObject(await api.derivativesTerminal(String(coin.symbol||'BTC').toUpperCase()));
         if(stopped||!isMounted(root))return;
         cg=data;
         const set=(id,v,cls)=>{const el=root.querySelector('#'+id);if(el){el.textContent=v;if(cls)el.className=cls}};
@@ -197,8 +188,8 @@ export async function renderFutures(root){
         const oiEx=asArray(data.oi_exchange);
         set('cgOiChg',(()=>{const rows=asArray(data.oi_history);if(rows.length<2)return '—';const prev=Number(rows[0].close)||0,last=Number(rows[rows.length-1].close)||0;if(!prev||!last)return '—';const chg=(last/prev-1)*100;return `${compact(last)} (${pct(chg/100)})`})());
         const fundEx=asArray(data.funding_exchange);
-        const binanceFund=fundEx.find(x=>String(x.exchange).toLowerCase()==='binance');
-        set('cgFunding',cgFunding(binanceFund?.funding_rate ?? fundEx[0]?.funding_rate),Number(binanceFund?.funding_rate??fundEx[0]?.funding_rate)>=0?'down':'up');
+        const referenceFunding=fundEx.find(x=>String(x.exchange).toLowerCase()===profile.fields.fundingVenue);
+        set('cgFunding',cgFunding(referenceFunding?.funding_rate ?? fundEx[0]?.funding_rate),Number(referenceFunding?.funding_rate??fundEx[0]?.funding_rate)>=0?'down':'up');
         const oiExEl=root.querySelector('#cgOiEx');
         if(oiExEl)oiExEl.innerHTML=oiEx.length?bars(oiEx.map(x=>({label:x.exchange,value:x.oi_usd,tone:1}))):'<div class="cg-empty">No data</div>';
         const fundExEl=root.querySelector('#cgFundingEx');

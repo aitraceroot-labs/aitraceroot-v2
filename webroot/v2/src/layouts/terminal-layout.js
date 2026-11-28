@@ -1,3 +1,4 @@
+import {profile} from '../services/deployment.js';
 import {routes, navigate} from '../app/router.js';
 import {t} from '../i18n.js';
 import {api} from '../services/api.js';
@@ -119,27 +120,17 @@ async function refreshWalletSession() {
 
 function walletProvider(kind) {
   const providers = injectedProviders();
-  const matches = {
-    metamask: provider => provider.isMetaMask && !provider.isBraveWallet,
-    okx: provider => provider.isOkxWallet || provider.isOKExWallet,
-    trust: provider => provider.isTrust || provider.isTrustWallet,
-    binance: provider => provider.isBinance || provider.isBinanceWallet,
-    coinbase: provider => provider.isCoinbaseWallet
-  };
-  const direct = {
-    okx: window.okxwallet,
-    trust: window.trustwallet,
-    binance: window.BinanceChain,
-    coinbase: window.coinbaseWalletExtension
-  }[kind];
-  return direct || providers.find(matches[kind]) || null;
+  const entry = profile.wallets.find(wallet => wallet.id === kind);
+  if (!entry) return kind === 'injected' ? window.ethereum || providers[0] || null : null;
+  return (entry.direct && window[entry.direct]) || providers.find(provider =>
+    entry.include.some(flag => provider[flag]) && !(entry.exclude || []).some(flag => provider[flag])) || null;
 }
 
-async function appKitProvider(address='') {
-  const appKit = window.__appkit;
-  if (appKit && typeof appKit.getWalletProvider === 'function') {
+async function clientProvider(address='') {
+  const walletClient = window.__aitraWalletClient;
+  if (walletClient && typeof walletClient.getWalletProvider === 'function') {
     try {
-      const provider = await appKit.getWalletProvider();
+      const provider = await walletClient.getWalletProvider();
       if (provider && typeof provider.request === 'function') return provider;
     } catch {}
   }
@@ -174,7 +165,7 @@ function rememberProvider(address, provider) {
 
 async function providerFor(address) {
   const key = String(address || '').toLowerCase();
-  return _providerHints.get(key) || appKitProvider(key);
+  return _providerHints.get(key) || clientProvider(key);
 }
 
 async function verifyWallet(address=getCurrent(), provider=null) {
@@ -232,11 +223,11 @@ async function logoutWalletSession() {
 
 function renderWalletLogin() {
   const box = document.querySelector('#walletLogin');
-  if (!window.__onAppKitConnect) window.__onAppKitConnect = (addr, chainId, provider=null) => {
+  if (!window.__aitraAccountConnected) window.__aitraAccountConnected = (addr, chainId, provider=null) => {
     if (addr) {
-      addWallet(addr, 'walletconnect' + (chainId ? '·' + chainId : ''));
+      addWallet(addr, 'connected wallet' + (chainId ? '·' + chainId : ''));
       renderWalletLogin();
-      Promise.resolve(provider || appKitProvider(addr)).then(signer => {
+      Promise.resolve(provider || clientProvider(addr)).then(signer => {
         if (signer) verifyWallet(addr, signer).catch(()=>{});
       }).catch(()=>{});
     }
@@ -264,18 +255,18 @@ function renderWalletLogin() {
   document.querySelector('#walletBtn')?.addEventListener('click', () => openPanel(wallets, current));
 }
 
-// AppKit \u6309\u9700\u52a0\u8f7d（2026-08-07 \u6027\u80fd\u4f18\u5316）：\u9996\u5c4f\u4e0d\u518d\u540c\u6b65\u52a0\u8f7d ~2.3MB \u7684 appkit.bundle.js，
-// \u7528\u6237\u9996\u6b21\u70b9\u51fb「Connect Wallet」\u65f6\u624d\u52a8\u6001 import \u5e76\u521d\u59cb\u5316；Load failed\u81ea\u52a8\u56de\u9000\u672c\u5730Wallet\u9762\u677f。
-let _appKitPromise = null;
-function ensureAppKit() {
-  if (window.__appkit) return Promise.resolve(window.__appkit);
-  if (_appKitPromise) return _appKitPromise;
-  _appKitPromise = import('/v2/libs/appkit.bundle.js')
+let _walletClientPromise = null;
+function ensureWalletClient() {
+  if (window.__aitraWalletClient) return Promise.resolve(window.__aitraWalletClient);
+  if (!profile.walletProject) return Promise.resolve(null);
+  if (_walletClientPromise) return _walletClientPromise;
+  _walletClientPromise = import('/v2/libs/wallet-client.js')
     .then(async mod => {
-      if (window.__appkit) return window.__appkit;
-      const { createAppKit, mainnet, bsc, polygon, arbitrum, base } = mod;
-      const appKit = createAppKit({
-        projectId: '6dbe8e6e3ad0e1bad77a1376d24127b6',
+      if (window.__aitraWalletClient) return window.__aitraWalletClient;
+      const { mainnet, bsc, polygon, arbitrum, base } = mod;
+      const createWalletClient = mod[profile.fields.walletFactory];
+      const walletClient = createWalletClient({
+        projectId: profile.walletProject,
         networks: [mainnet, bsc, polygon, arbitrum, base],
         metadata: {
           name: 'AITRACEROOT',
@@ -292,25 +283,25 @@ function ensureAppKit() {
           '--w3m-background-color': '#0d1320',
           '--w3m-border-radius-master': '10px'
         },
-        enableWalletConnect: true,
+        [profile.fields.remoteWalletOption]: true,
         enableEIP6963: false,
         allWallets: 'HIDE',
         features: { email: false, socials: false }
       });
-      window.__appkit = appKit;
-      appKit.subscribeWallet(state => {
-        if (state && state.status === 'connected' && state.address && typeof window.__onAppKitConnect === 'function') {
-          Promise.resolve(typeof appKit.getWalletProvider === 'function' ? appKit.getWalletProvider() : null)
+      window.__aitraWalletClient = walletClient;
+      walletClient.subscribeWallet(state => {
+        if (state && state.status === 'connected' && state.address && typeof window.__aitraAccountConnected === 'function') {
+          Promise.resolve(typeof walletClient.getWalletProvider === 'function' ? walletClient.getWalletProvider() : null)
             .catch(()=>null)
-            .then(provider => window.__onAppKitConnect(state.address, state.caipNetwork ? state.caipNetwork.id : null, provider));
+            .then(provider => window.__aitraAccountConnected(state.address, state.caipNetwork ? state.caipNetwork.id : null, provider));
         } else if (state && state.status === 'disconnected') {
           logoutWalletSession().then(() => { setCurrent(''); renderWalletLogin(); });
         }
       });
-      return appKit;
+      return walletClient;
     })
-    .catch(err => { _appKitPromise = null; throw err; });
-  return _appKitPromise;
+    .catch(err => { _walletClientPromise = null; throw err; });
+  return _walletClientPromise;
 }
 
 function openPanel(wallets, current) {
@@ -326,20 +317,17 @@ function openPanel(wallets, current) {
     ${wallets.length ? `<div class="wallet-list">${wallets.map(w => `<div class="wallet-item ${w.addr.toLowerCase() === (current || '').toLowerCase() ? 'active' : ''}" data-use="${w.addr}"><span class="wo-dot" style="background:#0ecb81"></span><span class="wi-addr" title="${w.addr}">${short(w.addr)}</span><span class="wi-prov">${escapeWalletName(w.provider)}</span><button class="wi-del" data-del="${w.addr}" title="${t('wallet.delTitle')}">×</button></div>`).join('')}</div>` : ''}
     <div class="wallet-panel-head">${t('wallet.add')}</div>
     <div class="wallet-options">
-      <button class="wallet-option" data-w="metamask"><span class="wo-dot" style="background:#f6851b"></span>${t('wallet.meta')}</button>
-      <button class="wallet-option" data-w="okx"><span class="wo-dot" style="background:#ffffff"></span>${t('wallet.okx')}</button>
-      <button class="wallet-option" data-w="trust"><span class="wo-dot" style="background:#3375bb"></span>${t('wallet.trust')}</button>
-      <button class="wallet-option" data-w="binance"><span class="wo-dot" style="background:#f3ba2f"></span>${t('wallet.binance')}</button>
-      <button class="wallet-option" data-w="coinbase"><span class="wo-dot" style="background:#0052ff"></span>${t('wallet.coinbase')}</button>
+      ${(profile.wallets.length ? profile.wallets : [{id:'injected',label:'Browser wallet'}]).map(wallet =>
+        `<button class="wallet-option" data-w="${_esc(wallet.id)}"><span class="wo-dot"></span>${_esc(wallet.label)}</button>`).join('')}
       <button class="wallet-option" id="walletAgg"><span class="wo-dot" style="background:#08e7f7"></span>${t('wallet.agg')}</button>
     </div>
     <p class="form-help" id="walletStatus">${t('wallet.help')}</p>`;
   box.appendChild(panel);
   panel.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => connectWallet(b.dataset.w)));
   panel.querySelector('#walletAgg')?.addEventListener('click', () => {
-    if (window.__appkit) { window.__appkit.open(); return; }
-    ensureAppKit().then(appKit => {
-      if (appKit) appKit.open();
+    if (window.__aitraWalletClient) { window.__aitraWalletClient.open(); return; }
+    ensureWalletClient().then(walletClient => {
+      if (walletClient) walletClient.open();
       else { const st = panel.querySelector('#walletStatus'); if (st) st.textContent = t('wallet.notfound'); }
     }).catch(() => { const st = panel.querySelector('#walletStatus'); if (st) st.textContent = t('wallet.notfound'); });
   });
@@ -402,7 +390,7 @@ function paintAIRail(box, ai) {
   const vol = ai.volatility || 'MEDIUM';
   const mom = ai.momentum || 'NEUTRAL';
   const level = ai.risk_level || 'LOW';
-  const hasHan = value => /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/.test(String(value || ''));
+  const hasHan = value => /\p{Script=Han}/u.test(String(value || ''));
   const label = hasHan(ai.label) ? 'Derivatives sentiment based on positioning, funding and liquidations' : (ai.label || 'Live derivatives market intelligence');
   const safeNotes = (ai.risk_notes || []).filter(note => !hasHan(note)).slice(0, 2);
   const notes = (safeNotes.length ? safeNotes : ['No extreme market risk signals detected.']).map(_esc).join('<br>');
@@ -411,7 +399,7 @@ function paintAIRail(box, ai) {
   const ratio = ind.global_long_short_ratio != null ? Number(ind.global_long_short_ratio).toFixed(2) : '—';
   const funding = ind.funding_rate_median != null ? (Number(ind.funding_rate_median) * 100).toFixed(4) + '%' : '—';
   const ts = ai.updated_at ? new Date(ai.updated_at * 1000).toLocaleTimeString('en-US', {hour12: false}) : '';
-  const srcTag = (ai.stale ? 'STALE · ' : '') + (ai.source || '');
+  const srcTag = (ai.stale ? 'STALE · ' : '') + (ai.source ? 'Market data' : '');
   box.innerHTML = `
   <div class="ai-card"><div class="ai-card-head">✦ <b>AI MARKET INTELLIGENCE</b><span style="margin-left:auto;font-size:9px;color:#0ecb81;border:1px solid rgba(14,203,129,.4);border-radius:4px;padding:1px 5px">LIVE</span></div>
     <div class="ai-card-body">
@@ -436,7 +424,6 @@ function paintAIRailOffline(box) {
   box.innerHTML = `<div class="ai-card"><div class="ai-card-head">✦ <b>AI MARKET INTELLIGENCE</b><span style="margin-left:auto;font-size:9px;color:#f6465d;border:1px solid rgba(246,70,93,.4);border-radius:4px;padding:1px 5px">OFFLINE</span></div><div class="ai-card-body"><p style="font-size:10px;color:var(--text-2,#9aa4b2);line-height:1.6;margin:0">Live signal unavailable. Will retry on next render.</p></div></div>`;
 }
 
-// 2026-08-11 \u4fee\u590d（\u67e5\u6e05\u6e05\u5355 #6）：\u524d\u7aef 30s \u8282\u6d41，\u907f\u514d\u88ab 5s refresh \u9891\u7e41\u8c03\u7528\u65f6\u91cd\u590d\u8bf7\u6c42 /api/ai/market（\u540e\u7aef\u5df2\u6709 45s \u7f13\u5b58）
 let _railLastT = 0;
 let _railCache = null;
 let _railRequest = null;

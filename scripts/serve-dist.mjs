@@ -17,11 +17,11 @@ http.createServer(async(req,res)=>{
     let pathname=decodeURIComponent(url.pathname);
     if(!pathname.startsWith('/v2')){res.writeHead(302,{Location:'/v2/'});res.end();return}
     let relative=pathname.slice(3).replace(/^\/+/, '');
-    if(!relative||pathname.endsWith('/'))relative='index.html';
+    if(!relative)relative='index.html';
     let file=path.resolve(DIST_ROOT,relative);
     if(!file.startsWith(path.resolve(DIST_ROOT)+path.sep))throw new Error('Invalid path');
-    try{if(!(await stat(file)).isFile())throw new Error('Not a file')}catch{file=path.join(DIST_ROOT,'index.html')}
+    try{if((await stat(file)).isDirectory())file=path.join(file,'index.html');if(!(await stat(file)).isFile())throw new Error('Not a file')}catch{file=path.join(DIST_ROOT,'index.html')}
     const body=await readFile(file);const ext=path.extname(file).toLowerCase();
-    res.writeHead(200,{...headers,'Content-Type':mime[ext]||'application/octet-stream','Cache-Control':ext==='.html'?'no-cache':'public, max-age=31536000, immutable'});res.end(body);
+    res.writeHead(200,{...headers,'Content-Type':mime[ext]||'application/octet-stream','Cache-Control':(ext==='.html'||path.basename(file)==='client-settings.js')?'no-cache':'public, max-age=31536000, immutable'});res.end(body);
   }catch{res.writeHead(404,{...headers,'Content-Type':'text/plain; charset=utf-8'});res.end('Not Found')}
 }).listen(port,'127.0.0.1',()=>console.log(`Production preview: http://127.0.0.1:${port}/v2/`));
