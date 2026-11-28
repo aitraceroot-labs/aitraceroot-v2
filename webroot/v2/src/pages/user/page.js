@@ -12,7 +12,7 @@ const PERSONALITIES=[
 const OPTIONS={
   ai_tone:[['professional','Professional'],['friendly','Friendly'],['direct','Direct'],['cautious','Risk Cautious']],
   ai_response_style:[['concise','Concise'],['balanced','Balanced'],['detailed','Detailed']],
-  ai_language:[['auto','Follow User'],['zh-CN','Simplified Chinese'],['en','English']],
+  ai_language:[['auto','Follow User'],['en','English']],
 };
 const short=address=>address?`${address.slice(0,6)}...${address.slice(-4)}`:'Not connected';
 const wallets=()=>{try{const value=JSON.parse(localStorage.getItem('v2-wallets')||'[]');return Array.isArray(value)?value:[]}catch{return[]}};
@@ -39,7 +39,7 @@ export async function renderUser(root){
       <section class="panel"><div class="panel-head"><h2>Wallet Access</h2><span>${verified?'OWNER VERIFIED · SERVER SESSION':'NON-CUSTODIAL · SIGNATURE REQUIRED'}</span></div><div class="form-grid"><p class="wallet-only-note">A wallet signature proves ownership and protects AI settings, watchlists and private strategy data. A connected address alone is not authentication.</p>${saved.length?`<div class="wallet-account-list">${saved.map(wallet=>`<button class="wallet-option ${String(wallet.addr).toLowerCase()===current.toLowerCase()?'active':''}" data-wallet-address="${escapeHTML(wallet.addr)}"><span class="wo-dot"></span><b>${short(wallet.addr)}</b><span>${escapeHTML(wallet.provider||'wallet')}</span></button>`).join('')}</div>`:'<div class="push-empty">No wallet connected yet.</div>'}</div></section></div>
       <section class="panel ai-profile-panel"><div class="panel-head"><div><h2>AI Chat Identity &amp; Personality</h2><p>Your preferences are encrypted and bound to the verified wallet.</p></div><span>PRIVATE PROFILE</span></div>
         ${verified?`<form id="aiProfileForm" class="ai-profile-form">
-          <label class="ai-name-field"><span>AI CHAT NAME</span><input class="terminal-input" id="aiProfileName" maxlength="24" value="${escapeHTML(profile.ai_name)}" placeholder="AITRA" pattern="[A-Za-z0-9\u3400-\u9fff ]{1,24}" required><small>1-24 letters, numbers or spaces</small></label>
+          <label class="ai-name-field"><span>AI CHAT NAME</span><input class="terminal-input" id="aiProfileName" maxlength="24" value="${escapeHTML(profile.ai_name)}" placeholder="AITRA" pattern="[A-Za-z0-9\\p{Script=Han} ]{1,24}" required><small>1-24 letters, numbers or spaces</small></label>
           <fieldset><legend>PERSONALITY</legend><div class="ai-personality-grid">${PERSONALITIES.map(([value,label,description])=>`<label class="ai-personality-card ${profile.ai_personality===value?'active':''}"><input type="radio" name="aiPersonality" value="${value}" ${profile.ai_personality===value?'checked':''}><b>${label}</b><span>${description}</span></label>`).join('')}</div></fieldset>
           <div class="ai-profile-selects">${Object.entries(OPTIONS).map(([key,rows])=>`<label><span>${key==='ai_tone'?'TONE':key==='ai_response_style'?'ANSWER DEPTH':'LANGUAGE'}</span><select class="terminal-select" id="${key}">${rows.map(([value,label])=>`<option value="${value}" ${profile[key]===value?'selected':''}>${label}</option>`).join('')}</select></label>`).join('')}</div>
           <div class="ai-profile-preview"><span>PROFILE PREVIEW</span><b id="aiProfilePreview">${escapeHTML(profile.ai_name)} · ${escapeHTML(PERSONALITIES.find(row=>row[0]===profile.ai_personality)?.[1]||'Market Analyst')}</b><p>Safety rules, factual accuracy requirements and trading-risk controls always remain active.</p></div>
@@ -80,5 +80,4 @@ export async function renderUser(root){
   paint();renderAIRail();
   return()=>window.removeEventListener('wallet-session-change',onSession);
 }
-
 

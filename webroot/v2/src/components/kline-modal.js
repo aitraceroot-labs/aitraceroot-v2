@@ -1,25 +1,18 @@
-/* ============================================================
-   AITRACEROOT V2 · K \u7ebf\u5f39\u7a97Total \u4eab\u7ec4\u4ef6（2026-08-09）
-   \u5e02\u573a\u603b\u89c8(dashboard) / Markets(markets) Total \u7528：
-   - \u70b9\u51fb\u4efb\u610fToken → \u5f39\u7a97\u5c55\u793a K \u7ebf（\u8721\u70db + Volume + MA7/25/60 + \u5341\u5b57\u7ebf OHLCV）
-   - \u5468\u671f\u5207\u6362：1\u5206 / 15\u5206 / 1\u65f6 / 1\u65e5 / 1\u5468
-   - Data SourceChain：On-ChainContract → GMGN On-Chain K \u7ebf → \u540e\u7aef /api/kline(GT DEX  Pools) → \u7a7a\u6001(DexScreener Chain\u63a5)
-                CEX \u5e01 → \u540e\u7aef /api/kline(symbol, Binance)
-   - Status UI：Loading / API Error / Network Error / No data（\u5747\u53efRetry）
-   ============================================================ */
+import {profile} from '../services/deployment.js';
+
 import {api} from '../services/api.js';
 import {money,percent,escapeHTML} from '../utils/format.js';
 import {asArray} from '../utils/safe.js';
 import {drawTradingChart,disposeTradingChart} from '../charts/terminal-chart.js';
 
 const KLINE_TFS=[{k:'1m',label:'1m'},{k:'15m',label:'15m'},{k:'1h',label:'1H'},{k:'1D',label:'1D'},{k:'1W',label:'1W'}];
-const GMGN_RES={'1m':'1m','15m':'15m','1h':'1h','1D':'1d','1W':'1w'};
+const CHAIN_INTERVALS={'1m':'1m','15m':'15m','1h':'1h','1D':'1d','1W':'1w'};
 const DEX_CHAINS=['sol','bsc','base','eth','arbitrum','polygon','solana'];
 const normChain=c=>String(c||'').toLowerCase().trim();
 const isContractAddr=t=>!!t&&(t.startsWith('0x')||t.length===44);
 const isDexCoin=c=>DEX_CHAINS.includes(normChain(c&&c.chain));
 const errKind=e=>{
-  if(e&&(e.name==='AbortError'||e instanceof TypeError||/network|fetch|\u8d85\u65f6/i.test(String(e&&e.message||''))))return'network';
+  if(e&&(e.name==='AbortError'||e instanceof TypeError||/network|fetch|timeout/i.test(String(e&&e.message||''))))return'network';
   return'error';
 };
 
@@ -70,7 +63,7 @@ function ensureKlineStyle(){
 
 function dsSearchUrl(c){
   const q=c&&c.token||c&&c.symbol||'';
-  return 'https://dexscreener.com/search?q='+encodeURIComponent(q);
+  return profile.routes.marketSearch+encodeURIComponent(q);
 }
 
 export function closeKlineModal(){
@@ -98,15 +91,15 @@ async function loadKlineIntoModal(){
   const isContract=isContractAddr(token)&&isDexCoin(c);
   let candles=[],src='';
   try{
-    // 1) On-ChainContract：GMGN On-Chain DEX K \u7ebf\u4f18\u5148（2026-08-09 Data Source\u7b56\u7565）
+
     if(isContract){
       try{
-        const gk=await api.gmgnKline(chain,token,GMGN_RES[tf]||'1h');
+        const gk=await api.chainKline(chain,token,CHAIN_INTERVALS[tf]||'1h');
         const gc=(gk&&gk.ok)?asArray(gk.data):[];
         if(gc.length){candles=gc;src='On-Chain Market'}
       }catch(e){}
     }
-    // 2) \u540e\u7aef /api/kline：On-Chain\u5e01\u8d70 GT DEX  Pools，CEX \u5e01\u8d70 Binance
+
     if(!candles.length){
       try{
         const kl=await api.kline(symbol,tf,400,isContract?token:'',isContract?chain:'');
@@ -118,7 +111,7 @@ async function loadKlineIntoModal(){
       showKlineState('empty','');
       return;
     }
-    // \u5934\u90e8Last Price = \u6700\u540e\u4e00\u6839\u6536\u76d8\u4ef7
+
     const last=candles[candles.length-1];
     if(last&&last.close!=null){
       const p=document.getElementById('klineLast');if(p)p.textContent=money(last.close);

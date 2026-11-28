@@ -101,7 +101,7 @@ button,input,select{font:inherit}.terminal{background:linear-gradient(135deg,#08
 .channel-strategy>span{display:block;margin-bottom:7px;color:var(--muted);font-size:14px}.channel-strategy>div{display:flex;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.channel-strategy button{min-height:34px;min-width:70px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;font-weight:700}.channel-strategy button.active{background:var(--brand);color:#07101f}
 .channel-note-editor label,.channel-strategy label{display:block;margin-bottom:7px;color:var(--muted);font-size:14px}.channel-note-editor>div,.channel-strategy>div{display:flex;gap:8px;margin-bottom:7px}.channel-note-editor .terminal-input{min-width:180px}.channel-note-editor small,.channel-strategy small{display:block;margin-top:7px;color:var(--muted);font-size:13px}.channel-strategy .terminal-select{min-width:190px}
 .system-error{min-height:60vh;display:grid;place-content:center;justify-items:center;gap:12px;padding:32px;text-align:center}.system-error-code{font:700 11px/1.2 monospace;letter-spacing:.16em;color:var(--danger,#ff5f6d)}.system-error h1,.system-error p{margin:0}.system-error p{max-width:560px;color:var(--text-2)}
-/* ===== Coinglass Derivatives Panel (added 2026-08-03) ===== */
+/* ===== Derivatives panel (added 2026-08-03) ===== */
 .cg-panel{margin-top:14px}
 .cg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
 .cg-stat{background:var(--color-background-secondary,#14161c);border:1px solid var(--color-border-primary,rgba(255,255,255,.08));border-radius:10px;padding:10px 12px}
@@ -220,7 +220,7 @@ button,input,select{font:inherit}.terminal{background:linear-gradient(135deg,#08
 .lang-switch{min-width:38px;height:28px;padding:0 8px;border:1px solid rgba(8,231,247,.35);border-radius:7px;background:rgba(8,231,247,.08);color:#08e7f7;font:700 11px/1 var(--font-sans,sans-serif);cursor:pointer;transition:all .18s}
 .lang-switch:hover{background:rgba(8,231,247,.18)}
 @media(max-width:900px){.topbar{height:46px;padding:0 12px;gap:8px}.lang-switch{min-width:34px;height:26px;font-size:10px}}
-/* Smart Money Indicators Smart Money\u6307\u6807 */
+
 .sm-panel{margin-bottom:14px}
 .sm-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;padding:12px 14px}
 .sm-grid-sm{grid-template-columns:repeat(4,1fr);padding:10px 12px}
@@ -240,13 +240,13 @@ button,input,select{font:inherit}.terminal{background:linear-gradient(135deg,#08
 .sm-chip:hover{border-color:rgba(8,231,247,.45);background:rgba(8,231,247,.14)}
 @media(max-width:1100px){.sm-grid{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:640px){.sm-grid,.sm-grid-sm{grid-template-columns:repeat(2,1fr)}}
-/* 2026-08-07 dashboard \u770b\u677f\u8868\u683c\u9759\u6001\u5316：\u79fb\u9664\u624b\u578b\u5149\u6807\u4e0e hover High\u4eae\u6697\u793a */
+
 .market-table.no-click tbody tr{cursor:default}
 .market-table.no-click tbody tr:hover{background:transparent}
 .terminal-hub{margin-bottom:16px;overflow:hidden}.terminal-hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px}.terminal-hub-card{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px 12px;align-items:start;min-width:0;min-height:126px;padding:16px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,rgba(20,27,40,.96),rgba(12,17,26,.98));color:var(--text);text-align:left;cursor:pointer;transition:border-color .16s,background .16s,transform .16s}.terminal-hub-card:hover{border-color:rgba(8,231,247,.45);background:rgba(8,231,247,.055);transform:translateY(-2px)}.terminal-hub-icon{grid-row:1/3;width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(8,231,247,.25);border-radius:10px;background:var(--brand-soft);color:var(--brand);font:800 20px/1 monospace}.terminal-hub-copy{min-width:0}.terminal-hub-copy b,.terminal-hub-copy small,.terminal-hub-copy em{display:block}.terminal-hub-copy b{font-size:16px;line-height:1.25}.terminal-hub-copy small{margin-top:3px;color:var(--brand);font:700 9px/1.2 monospace;letter-spacing:.08em}.terminal-hub-copy em{margin-top:10px;color:var(--text-2);font-style:normal;font-size:12px;line-height:1.5}.terminal-hub-state{grid-column:2;align-self:end;color:var(--muted);font:600 10px/1.2 monospace}.terminal-hub-state i{display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}.terminal-hub-arrow{grid-column:3;grid-row:1/3;align-self:center;color:var(--brand);font-size:18px}.terminal-intel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}.terminal-intel-card{min-height:92px;padding:15px}.terminal-intel-card span,.terminal-intel-card b,.terminal-intel-card small{display:block}.terminal-intel-card span{color:var(--muted);font-size:11px}.terminal-intel-card b{margin:7px 0 4px;font:800 20px/1.1 monospace}.terminal-intel-card small{color:var(--text-2);font-size:11px}.terminal-market-more{display:flex;justify-content:flex-end;padding:12px}.terminal-home-head h1{letter-spacing:-.025em}
 @media(max-width:1100px){.terminal-hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:820px){.terminal-home-head{align-items:flex-start}.terminal-home-head h1{font-size:25px;line-height:1.14}.terminal-hub-grid{grid-template-columns:1fr;padding:10px}.terminal-hub-card{min-height:112px;padding:14px}.terminal-hub-copy b{font-size:17px}.terminal-hub-copy em{font-size:13px}.terminal-intel-grid{grid-template-columns:1fr;gap:8px}.terminal-intel-card{min-height:84px}.terminal-market-more .terminal-btn{width:100%;min-height:44px}}
-/* Smart Money \u4e00\u4ee3\u540c\u6b3e\u7b5b\u9009 */
+
 .sm-filter-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .sm-tabs{display:flex;gap:6px;background:var(--surface-3,rgba(255,255,255,.04));border:1px solid var(--color-border-primary,rgba(255,255,255,.08));border-radius:9px;padding:4px}
 .sm-tab{padding:6px 14px;border-radius:6px;font:700 11px/1.2 var(--font-sans,sans-serif);color:var(--text-2,#8b93a7);cursor:pointer;transition:all .18s;user-select:none;white-space:nowrap}

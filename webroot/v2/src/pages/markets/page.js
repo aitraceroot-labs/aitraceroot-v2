@@ -7,7 +7,6 @@ import {withScroll, unchanged, snapshot, debounce, skeleton} from '../../utils/r
 import {openKlineModal,closeKlineModal} from '../../components/kline-modal.js';
 import {FIXED_MARKET_IDS} from '../../data/market-token-assets.js';
 
-// ===== \u6536\u85cf（Watch）：localStorage \u6301\u4e45\u5316，\u5b58\u6807\u51c6 Token \u5bf9\u8c61\u6570\u7ec4 =====
 const FAV_KEY='aurum-markets-watch';
 const CEX_FAV_KEY='quant-v2-watchlist';
 const CHAIN_NAMES={bsc:'BSC',eth:'ETH',base:'BASE',arbitrum:'ARB',polygon:'POLYGON',solana:'SOL'};
@@ -21,7 +20,6 @@ const inFav=(list,id)=>asArray(list).some(t=>t&&t.id===id);
 const txFmt=b=>b==null?'—':Number(b).toLocaleString('en-US');
 const ageFmt=t=>{if(!t)return'—';const h=Date.now()/1000-t;if(h<3600)return Math.max(1,Math.round(h/60))+'m';if(h<86400)return (h/3600).toFixed(1)+'h';return (h/86400).toFixed(1)+'d'};
 
-// ===== \u6807\u51c6 Token \u5bf9\u8c61（\u8bbe\u8ba1\u6587\u6863 §1）=====
 function normToken(p,source){
   p=p||{};
   const chain=normChain(p.chain);
@@ -54,14 +52,13 @@ const mergeById=(arr)=>{
   asArray(arr).forEach(t=>{if(t&&t.id&&!seen.has(t.id)){seen.add(t.id);out.push(t)}});
   return out;
 };
-// Main List\u52a0\u8f7dStatus（\u6a21\u5757\u7ea7，\u4f9b\u7a7a\u6001\u6587\u6848/Status\u6761Total \u7528）
+
 let mainState={status:'loading',msg:''};
 const errKind=e=>{
-  if(e&&(e.name==='AbortError'||e instanceof TypeError||/network|fetch|\u8d85\u65f6/i.test(String(e&&e.message||''))))return'network';
+  if(e&&(e.name==='AbortError'||e instanceof TypeError||/network|fetch|timeout/i.test(String(e&&e.message||''))))return'network';
   return'error';
 };
 
-// ===== \u7ec8\u7aef\u5f0f\u7eb5\u5411\u5217\u8868 =====
 const cardHtml=(t,fav)=>{
   const chg=Number(t.priceChange24h);
   const chgCls=chg>=0?'up':'down';
@@ -86,7 +83,6 @@ const cardHtml=(t,fav)=>{
 const listHead='<div class="mkt-list-head"><span>TOKEN</span><span>PRICE</span><span>24H</span><span>MARKET CAP</span><span>LIQUIDITY</span><span>VOLUME 24H</span><span>RISK</span><span>WATCH</span></div>';
 const sectionHtml=(title,sub,list,fav,emptyHtml)=>`<section class="mkt-section"><h3 class="mkt-section-title"><i class="bar"></i>${title}<span>${sub}</span></h3>${list.length?`<div class="mkt-list">${listHead}${list.map(t=>cardHtml(t,inFav(fav,t.id))).join('')}</div>`:`<div class="mkt-empty">${emptyHtml||`No ${escapeHTML(title)} data. Please refresh later.`}</div>`}</section>`;
 
-// ===== CEX Reference Mode（\u539f\u903b\u8f91\u4fdd\u7559）=====
 const cexRows=(coins,query='',watch=[])=>asArray(coins).filter(c=>(String(c?.symbol||'')+' '+String(c?.name||'')).toLowerCase().includes(query.toLowerCase())).map(c=>`<tr data-token="${escapeHTML(c.token||c.symbol)}" data-chain="${escapeHTML(c.chain||'')}"><td><div class="asset"><button class="fav" data-fav="${escapeHTML(c.symbol)}">${watch.includes(c.symbol)?'★':'☆'}</button><span class="asset-name"><b>${escapeHTML(c.name)}</b><span>${escapeHTML(c.symbol)} · #${c.rank}${c.chain?` · ${escapeHTML(c.chain)}`:''}</span></span></div></td><td>${money(c.price)}</td><td class="${Number(c.change_24h)>=0?'up':'down'}">${percent(c.change_24h)}</td><td>${compact(c.volume_24h)}</td><td>${compact(c.market_cap)}</td><td>${c.onchain?(c.liquidity_usd!=null?compact(c.liquidity_usd):'—'):compact(c.open_interest)}</td><td>${c.onchain?(c.pair_count!=null?c.pair_count+' Pools':'—'):(c.funding_rate==null?'—':(Number(c.funding_rate)*100).toFixed(4)+'%')}</td><td>${c.onchain?(c.event_count!=null?c.event_count+' Trades':'—'):(c.long_short_ratio?Number(c.long_short_ratio).toFixed(2):'—')}</td><td class="warn">${compact(c.liquidations_24h)}</td></tr>`).join('');
 
 export async function renderMarkets(root){
@@ -137,7 +133,6 @@ export async function renderMarkets(root){
     // Local watchlists remain authoritative when wallet-session services are unavailable.
   }
 
-  // ===== \u89c6\u56fe\u6e32\u67d3 =====
   const viewEl=()=>q('#marketView');
   const bindCards=()=>{
     const v=viewEl();if(!v)return;
@@ -169,7 +164,7 @@ export async function renderMarkets(root){
   const paintMain=()=>{
     if(!isMounted(root)||view!=='main')return;
     const v=viewEl();if(!v)return;
-    // \u56db Assets\u4ea7\u54c1\u5206\u533a：Mkt Cap TOP / Binance Alpha / Solana / ETH
+
     const top=mainList.filter(t=>t.marketCap>=100000000).slice(0,12);
     const alpha=mainList.filter(t=>t.source==='qualified').slice(0,40);
     const sol=mainList.filter(t=>['sol','solana'].includes(t.chain)).slice(0,40);
@@ -180,7 +175,7 @@ export async function renderMarkets(root){
       return`No qualifying tokens. The list refreshes automatically in 30 seconds.<br><button class="terminal-btn" id="emptyRetry" style="margin-top:12px">↻ Refresh Now</button>`;
     };
     v.innerHTML=sectionHtml('Market Cap TOP','Market Cap ≥ $100M · '+top.length+' Assets'+(scanning?' · Updating':' '),top,watch,emptyHtml())
-              +sectionHtml('Binance Alpha','Official Listings · '+alpha.length+' Assets',alpha,watch)
+              +sectionHtml('Featured listings','Official Listings · '+alpha.length+' Assets',alpha,watch)
               +sectionHtml('Solana','SOL · '+sol.length+' Assets',sol,watch)
               +sectionHtml('ETH','Ethereum · '+eth.length+' Assets',eth,watch);
     bindCards();
@@ -202,7 +197,6 @@ export async function renderMarkets(root){
   };
   const updateFavCount=()=>{const c=q('#favCount');if(c)c.textContent=getFav().length};
 
-  // ===== \u6570\u636e\u52a0\u8f7d（Status\u673a：loading / ok / empty / error / network）=====
   const stampTxt=()=>{
     const st=q('#marketStamp');if(!st)return;
     if(mainState.status==='loading')st.innerHTML='<span style="opacity:.8">● Loading...</span>';
@@ -214,7 +208,7 @@ export async function renderMarkets(root){
   const loadMain=async()=>{
     mainState={status:'loading',msg:''};stampTxt();
     try{
-      // \u4e3b\u6570\u636e\u6e90：Tracked Assets（Mkt Cap\u5927 + GMGN K \u7ebf\u6821\u9a8c\u901a\u8fc7）；watchboard/radar \u515c\u5e95\u8865\u5145
+
       const [qf,wb,rd]=await Promise.allSettled([api.marketsQualified(),api.watchboard(),api.radarProjects('liquidity','','')]);
       let arr=[];
       if(qf.status==='fulfilled'){
@@ -224,10 +218,10 @@ export async function renderMarkets(root){
       if(wb.status==='fulfilled')arr=arr.concat(asArray(wb.value.coins).filter(c=>c&&c.onchain).map(c=>normToken(c,'watchboard')));
       if(rd.status==='fulfilled')arr=arr.concat(asArray(rd.value.projects).map(p=>normToken(p,'radar')));
       all=mergeById(arr).filter(t=>FIXED_MARKET_IDS.has(t.id));
-      // \u53ef\u6355\u6349\u4f18\u5148（has_kline=true），\u5176\u4f59\u515c\u5e95；\u6309Mkt Cap\u964d\u5e8f
+
       mainList=all.filter(t=>t.chain!=='market'&&t.chain)
         .sort((a,b)=>(b.marketCap||0)-(a.marketCap||0)||(b.hasKline?1:0)-(a.hasKline?1:0));
-      // \u7528\u6700\u65b0\u6570\u636eRefreshWatch\u5feb\u7167（Price/Liquidity\u4fdd\u6301\u65b0\u9c9c）
+
       const byId={};all.forEach(t=>byId[t.id]=t);
       watch=watch.map(t=>byId[t.id]?{...t,...byId[t.id]}:t);
       saveFav(watch);
@@ -295,14 +289,13 @@ export async function renderMarkets(root){
         if(td[3])td[3].textContent=compact(p.volume_24h);});
     }catch{}
   };
-  // ===== \u9759\u6001\u7ed1\u5b9a =====
+
   const bindCexStatic=()=>{
     const ctWrap=q('#ctFormWrap'),ctToggle=q('#ctToggle');
     if(ctWrap&&ctToggle){ctToggle.onclick=()=>{const show=ctWrap.style.display==='none';ctWrap.style.display=show?'block':'none';if(show)q('#ctAddr')?.focus()};const ctForm=q('#ctForm');if(ctForm)ctForm.onsubmit=async e=>{e.preventDefault();const token=q('#ctAddr').value.trim(),chain=q('#ctChain').value,note=q('#ctNote').value.trim();if(!/^0x[a-fA-F0-9]{40}$/.test(token)){q('#ctAddr').focus();return}const btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const out=await api.customTokenAdd(token,chain,note);if(!out.ok)throw new Error(out.message||'Add failed');q('#ctAddr').value='';q('#ctNote').value='';snap.current=null;await loadCex()}catch(err){alert(err.message)}finally{btn.disabled=false}};}
     root.querySelectorAll('[data-ct-del]').forEach(b=>b.onclick=async e=>{e.stopPropagation();if(!confirm('Remove this token from the market?'))return;try{await api.customTokenDelete(b.dataset.ctDel,b.dataset.ctChain);snap.current=null;loadCex()}catch(err){alert(err.message)}});
   };
 
-  // =====  Page\u9762\u9aa8\u67b6 =====
   root.innerHTML=`<style id="mkStyle">
 .mkt-view{padding:16px 16px 8px}
 .mkt-section{margin-bottom:22px}
@@ -350,7 +343,7 @@ export async function renderMarkets(root){
 @media(max-width:1100px){.mkt-list-head,.mkt-list-row{grid-template-columns:minmax(190px,1.8fr) repeat(5,minmax(84px,1fr)) 44px}.mkt-list-head span:nth-child(7),.mkt-risk-cell{display:none}}
 @media(max-width:820px){.mkt-view{min-width:0;padding:12px 0 4px}.mkt-section-title{align-items:flex-start;flex-wrap:wrap}.mkt-section-title span{width:100%;margin-left:13px}.mkt-list{border-radius:10px}.mkt-list-head{display:none}.mkt-list-row{grid-template-columns:minmax(0,1fr) 40px;gap:10px;padding:14px}.mkt-token-cell{grid-column:1}.mkt-list-row>.mkt-fav{grid-column:2;grid-row:1;align-self:start}.mkt-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;gap:0 18px;border-top:1px solid var(--line-soft)}.mkt-metric{display:flex;justify-content:space-between;gap:8px;text-align:left;padding-top:9px}.mkt-metric>span{display:block}.mkt-metric>b{text-align:right}.mkt-risk-cell{display:flex}.mkt-chain{margin-left:auto}.mkt-card:hover{background:transparent}}
 </style>
-<div class="page-head"><div><h1>Markets</h1><p>MARKET TOP · BINANCE ALPHA · SOLANA · ETH · AI RISK SCAN</p></div><div class="page-actions"><span class="status-live" id="marketStamp">● MARKET LIST · LIVE</span></div></div>
+<div class="page-head"><div><h1>Markets</h1><p>MARKET TOP · FEATURED LISTINGS · SOLANA · ETH · AI RISK SCAN</p></div><div class="page-actions"><span class="status-live" id="marketStamp">● MARKET LIST · LIVE</span></div></div>
 <div class="toolbar">
   <button id="modeChain" class="terminal-btn primary">⛓ ON-CHAIN LIST</button>
   <button id="modeCex" class="terminal-btn">🏛 ALL MARKETS (CEX REFERENCE)</button>
@@ -362,7 +355,6 @@ export async function renderMarkets(root){
 <div id="ctFormWrap" style="display:none;margin:10px 0"><form id="ctForm" class="wallet-form"><input id="ctAddr" class="terminal-input wallet-input" placeholder="Contract address 0x... (40 hexadecimal characters)" spellcheck="false"><select id="ctChain" class="terminal-select"><option value="bsc">BSC</option><option value="eth">Ethereum</option><option value="base">Base</option><option value="arbitrum">Arbitrum</option><option value="polygon">Polygon</option></select><input id="ctNote" class="terminal-input wallet-input" style="flex:.6" placeholder="Note (optional)" maxlength="80"><button class="terminal-btn primary">ADD TOKEN</button></form><p class="form-help">Added tokens appear in All Markets and On-Chain Monitor.</p></div>
 <section class="panel"><div class="panel-head"><h2 id="matrixTitle">MARKET TERMINAL</h2><span id="matrixSub">VERTICAL LIST · LIVE MARKET DATA</span></div><div id="marketView" class="mkt-view"><div class="mkt-empty">Loading market data...</div></div><div id="cexWrap" style="display:none"><div class="table-scroll"><table class="market-table pro-table no-click" id="marketTable"><thead id="marketHead"><tr><th>TOKEN</th><th>PRICE</th><th>24H %</th><th>VOLUME</th><th>MARKET CAP</th><th>OPEN INTEREST</th><th>FUNDING</th><th>LONG/SHORT</th><th>LIQUIDATION</th></tr></thead><tbody id="marketRows"><tr><td colspan="9" class="cg-empty">Loading...</td></tr></tbody></table></div></div></section>`;
 
-  // ===== \u4ea4\u4e92 =====
   const modeChain=q('#modeChain'),modeCex=q('#modeCex'),searchInput=q('#marketSearch'),favToggle=q('#favToggle'),refreshBtn=q('#refreshBtn');
   const setView=v=>{
     view=v;
