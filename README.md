@@ -4,12 +4,14 @@ The terminal brings market charts, strategy backtests and a research assistant i
 
 ## Try the strategy directory
 
-Open [the standalone preview](webroot/v3/index.html) in a browser, or serve the `webroot` directory locally and open `/v3/`. Filter the directory by access tier and switch between the three free entries in the backtest selector. Descriptive English labels are used throughout this public edition.
+Open [the standalone preview](webroot/v3/index.html) in a browser, or serve `webroot` locally and open `/v3/`. The directory describes all eight studies. The preview opens as a guest, with A/B/C available in the backtest selector.
 
-| Access | Entries | Use in the terminal |
+| Wallet access in the hosted terminal | Selectable studies | Backtest menu |
 | --- | ---: | --- |
-| Free | 3 | Browse strategies, select one for a backtest, or ask the assistant for a signal on a particular instrument. |
-| Member | 5 | Explore the team's in-house studies in the strategy library and chart backtest with an eligible membership. |
+| Guest or signed-in wallet without a qualifying entitlement | 3 | A · Range breakout, B · Trend following, C · Band re-entry |
+| Active subscription (purchased or gifted), highest-tier NFT membership, or active allowlist entry | 8 | A/B/C and all five in-house studies |
+
+The hosted terminal checks the signed-in wallet before showing member options and again before serving a member chart, including when opened by a direct link. Signing out or switching to an ineligible wallet clears the member chart. Once a subscription or allowlist entry expires, the wallet needs another qualifying entitlement to retain access.
 
 ## Research and account access
 

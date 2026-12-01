@@ -33,7 +33,7 @@
   <main>
     <section id="library">
       <h1>Strategy library</h1>
-      <p>Explore three free strategies and five in-house studies for members.</p>
+      <p>Browse descriptions of three free strategies and five in-house member studies.</p>
       <label>Show <select id="access"><option value="all">All strategies</option><option value="free">Free</option><option value="member">Member</option></select></label>
       <ul id="catalog">
         <li data-tier="free" data-key="a"><strong>A · Range breakout</strong><small>Free · Range expansion</small></li>
@@ -49,8 +49,12 @@
     </section>
     <section id="backtest">
       <h2>Backtest selector</h2>
-      <label>Free strategy <select id="strategy"></select></label>
+      <label>Guest backtest <select id="strategy" aria-describedby="backtest-access"></select></label>
       <p id="selection" aria-live="polite"></p>
+      <details>
+        <summary>Who can open a member chart?</summary>
+        <p id="backtest-access">Sign in to the hosted terminal with an active paid or gifted subscription, the highest NFT membership tier, or an active allowlist entry. The verified wallet then has all eight studies in its backtest menu.</p>
+      </details>
     </section>
     <section id="plans">
       <h2>Membership plans</h2>
@@ -89,7 +93,9 @@
 
     function showSelection() {
       const row = freeRows.find(item => item.dataset.key === strategy.value);
-      document.querySelector('#selection').textContent = row.querySelector('small').textContent;
+      document.querySelector('#selection').textContent = row
+        ? row.querySelector('small').textContent
+        : 'This member chart requires a verified, eligible wallet in the hosted terminal. Choose A, B or C to explore a free strategy here.';
     }
 
     for (const row of freeRows) {
@@ -97,6 +103,7 @@
     }
     access.addEventListener('change', filterCatalog);
     strategy.addEventListener('change', showSelection);
+    if (new URLSearchParams(location.search).has('study')) strategy.selectedIndex = -1;
     showSelection();
   </script>
 </body>
