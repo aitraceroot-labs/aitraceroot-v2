@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Strategy library · V3</title>
+  <style>
+    :root { color-scheme: dark; font: 100%/1.55 system-ui, sans-serif; color: #e4ebef; background: #0d151a; }
+    body { max-width: 64rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 3rem) 4rem; }
+    header, nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    header { justify-content: space-between; border-bottom: 1px solid #40515b; padding: .75rem 0; }
+    a { color: #a6e6db; }
+    h1 { font-size: clamp(2rem, 5vw, 3.3rem); margin-bottom: 0; }
+    select { font: inherit; padding: .4rem; max-width: 100%; }
+    section { margin-top: 2rem; }
+    ul { padding: 0; list-style: none; }
+    li { padding: .65rem 0; border-bottom: 1px solid #34444d; }
+    small { display: block; color: #b3c8ce; }
+  </style>
+</head>
+<body>
+  <header><strong>V3</strong><nav aria-label="Sections"><a href="#library">Strategy library</a><a href="#backtest">Backtest selector</a></nav></header>
+  <main>
+    <section id="library">
+      <h1>Strategy library</h1>
+      <p>Explore three free strategies and five in-house studies for members.</p>
+      <label>Show <select id="access"><option value="all">All strategies</option><option value="free">Free</option><option value="member">Member</option></select></label>
+      <ul id="catalog">
+        <li data-tier="free" data-key="a"><strong>A · Range breakout</strong><small>Free · Range expansion</small></li>
+        <li data-tier="free" data-key="b"><strong>B · Trend following</strong><small>Free · Trend direction</small></li>
+        <li data-tier="free" data-key="c"><strong>C · Band re-entry</strong><small>Free · Return to range</small></li>
+        <li data-tier="member">Market structure breaks and order blocks<small>Member · Price structure</small></li>
+        <li data-tier="member">Multi-factor momentum<small>Member · Momentum agreement</small></li>
+        <li data-tier="member">Fair value gaps<small>Member · Price imbalance</small></li>
+        <li data-tier="member">Multi-timeframe trends<small>Member · Trend alignment</small></li>
+        <li data-tier="member">Adaptive trend tracking<small>Member · Trend reversals</small></li>
+      </ul>
+      <output id="count" aria-live="polite">8 strategies</output>
+    </section>
+    <section id="backtest">
+      <h2>Backtest selector</h2>
+      <label>Free strategy <select id="strategy"></select></label>
+      <p id="selection" aria-live="polite"></p>
+    </section>
+  </main>
+  <script>
+    const rows = Array.from(document.querySelectorAll('#catalog li'));
+    const access = document.querySelector('#access');
+    const strategy = document.querySelector('#strategy');
+    const freeRows = rows.filter(row => row.dataset.tier === 'free');
+
+    function filterCatalog() {
+      for (const row of rows) row.hidden = access.value !== 'all' && row.dataset.tier !== access.value;
+      document.querySelector('#count').textContent = rows.filter(row => !row.hidden).length + ' strategies';
+    }
+
+    function showSelection() {
+      const row = freeRows.find(item => item.dataset.key === strategy.value);
+      document.querySelector('#selection').textContent = row.querySelector('small').textContent;
+    }
+
+    for (const row of freeRows) {
+      strategy.add(new Option(row.querySelector('strong').textContent, row.dataset.key));
+    }
+    access.addEventListener('change', filterCatalog);
+    strategy.addEventListener('change', showSelection);
+    showSelection();
+  </script>
+</body>
+</html>
