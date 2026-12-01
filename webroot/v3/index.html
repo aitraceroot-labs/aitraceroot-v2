@@ -16,11 +16,15 @@
     ul { padding: 0; list-style: none; }
     li { padding: .65rem 0; border-bottom: 1px solid #34444d; }
     small { display: block; color: #b3c8ce; }
-    .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-    .plans article { padding: 1.3rem; border: 1px solid #40515b; border-radius: .75rem; background: #122028; }
-    .plans article:last-child { border-color: #5eaea3; }
-    .plans h3 { margin: 0; }
-    .plans strong { display: block; font: 650 2.65rem/1.2 system-ui; margin: 1rem 0 .25rem; }
+    .plans { display: grid; grid-template-columns: 1.1fr 1fr; border: 1px solid #40515b; border-radius: .75rem; overflow: hidden; }
+    .plans article { padding: clamp(1rem, 3vw, 2rem); background: #122028; }
+    .plans article:first-child { background: #163031; }
+    .plans h3 { margin: 0 0 .75rem; }
+    .plans dl, .plans ul { margin: 0; }
+    .plans dt { font-weight: 650; color: #a6e6db; }
+    .plans dd { margin: 0 0 .75rem; }
+    .plans li { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+    .plans li strong { font-size: 1.6rem; }
     @media (max-width: 700px) { .plans { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -50,13 +54,26 @@
     </section>
     <section id="plans">
       <h2>Membership plans</h2>
-      <p>Each plan includes 3,000 research credits per month and five member strategies. Strategy views use zero credits.</p>
       <div class="plans">
-        <article><h3>Monthly</h3><strong>14.9</strong>USDT for 1 month<p>3,000 credits over the term.</p></article>
-        <article><h3>Quarterly</h3><strong>39.9</strong>USDT for 3 months<p>9,000 credits over the term. Save 4.8 USDT compared with monthly payments.</p></article>
-        <article><h3>Annual</h3><strong>149</strong>USDT for 12 months<p>36,000 credits over the term. Save 29.8 USDT compared with monthly payments.</p></article>
+        <article>
+          <h3>Included with every plan</h3>
+          <dl>
+            <dt>Strategy library</dt><dd>Use all five in-house studies and new member studies as they arrive.</dd>
+            <dt>Member charts</dt><dd>Explore signals across supported markets and timeframes. Viewing studies uses zero credits.</dd>
+            <dt>Monthly credits</dt><dd>Receive 3,000 credits per subscription month. Unused monthly credits expire.</dd>
+            <dt>Chat allowance</dt><dd>Run at least 30 daily research analyses without spending monthly credits.</dd>
+          </dl>
+        </article>
+        <article>
+          <h3>Membership terms</h3>
+          <ul>
+            <li>Monthly <span><strong>14.9</strong> USDT</span></li>
+            <li>Quarterly <span><strong>39.9</strong> USDT</span></li>
+            <li>Annual <span><strong>149</strong> USDT</span></li>
+          </ul>
+          <p>Purchase in the hosted Account Center using your verified wallet. Access activates when your one-time payment is confirmed.</p>
+        </article>
       </div>
-      <p>Subscription checkout is not yet available.</p>
     </section>
   </main>
   <script>

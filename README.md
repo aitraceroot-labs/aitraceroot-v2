@@ -15,7 +15,9 @@ Open [the standalone preview](webroot/v3/index.html) in a browser, or serve the 
 
 Ask “Are there only three strategies?” to learn about all eight library entries. Ask “Which ones require membership?” to see the access rules. For a market signal, include the instrument and time interval. When the assistant cannot verify a market observation, it asks for the asset and metric.
 
-Account Center shows wallet eligibility and research allowance. The planned monthly, quarterly and annual subscriptions each include monthly research credits and member strategy access. Viewing an included strategy uses zero credits. Subscription checkout is pending activation.
+Account Center offers monthly (14.9 USDT), quarterly (39.9 USDT) and annual (149 USDT) terms. Each includes five member studies, access to future member studies as they arrive and 3,000 credits per subscription month. Unused monthly credits expire. Members can view the studies and run at least 30 daily chat analyses without spending monthly credits.
+
+In the hosted terminal, choose a term, verify the paying wallet and confirm the one-time USDT payment on the network shown at checkout. Membership activates after network confirmation. Renewals extend the current term. You can close the browser while a payment is being confirmed.
 
 For a compatible remote research client, use **Copy setup** on the agent page and paste the connection settings into the client's private connector configuration. Its access token belongs in that client.
 
