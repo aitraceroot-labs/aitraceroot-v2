@@ -15,7 +15,24 @@ http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url||'/',`http://${req.headers.host||'localhost'}`);
     let pathname=decodeURIComponent(url.pathname);
-    if(!pathname.startsWith('/v2')){res.writeHead(302,{Location:'/v2/'});res.end();return}
+    if (pathname === '/v3' || pathname === '/') {
+      res.writeHead(302, {Location: '/v3/' + url.search});
+      res.end();
+      return;
+    }
+    if (pathname.startsWith('/v3/')) {
+      const name = pathname.slice('/v3/'.length) || 'index.html';
+      if (!['index.html', 'preview.js'].includes(name)) throw new Error('Unknown V3 preview file');
+      const body = await readFile(path.join(DIST_ROOT, '..', 'v3', name));
+      res.writeHead(200, {...headers, 'Content-Type': mime[path.extname(name)], 'Cache-Control': 'no-cache'});
+      res.end(body);
+      return;
+    }
+    if (pathname !== '/v2' && !pathname.startsWith('/v2/')) {
+      res.writeHead(302, {Location: '/v3/'});
+      res.end();
+      return;
+    }
     let relative=pathname.slice(3).replace(/^\/+/, '');
     if(!relative)relative='index.html';
     let file=path.resolve(DIST_ROOT,relative);
@@ -24,4 +41,4 @@ http.createServer(async(req,res)=>{
     const body=await readFile(file);const ext=path.extname(file).toLowerCase();
     res.writeHead(200,{...headers,'Content-Type':mime[ext]||'application/octet-stream','Cache-Control':(ext==='.html'||path.basename(file)==='client-settings.js')?'no-cache':'public, max-age=31536000, immutable'});res.end(body);
   }catch{res.writeHead(404,{...headers,'Content-Type':'text/plain; charset=utf-8'});res.end('Not Found')}
-}).listen(port,'127.0.0.1',()=>console.log(`Production preview: http://127.0.0.1:${port}/v2/`));
+}).listen(port,'127.0.0.1',()=>console.log(`Production preview: http://127.0.0.1:${port}/v3/`));

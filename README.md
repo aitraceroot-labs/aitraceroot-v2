@@ -1,6 +1,20 @@
-# Research Terminal V3
+# AITRACEROOT V3
+
+[Open the terminal](https://aitraceroot.pro/v3/) · [AI Chat](https://aitraceroot.pro/v3/chat) · [Connect your AI client](https://agent.aitraceroot.pro/)
 
 The terminal brings market charts, strategy backtests and a research assistant into one workspace. The product entry is now `/v3/`. Existing public terminal bookmarks open the corresponding V3 page, including the selected strategy view.
+
+## Run the public preview
+
+With a current Node.js LTS release and npm installed, run the following from the repository root.
+
+```sh
+npm ci
+npm run build
+npm run preview
+```
+
+Visit [the local V3 preview](http://127.0.0.1:4173/v3/). Filter the strategy directory, select a free study and open its corresponding hosted chart. The legacy terminal is also available at `/v2/`.
 
 ## Try the strategy directory
 
