@@ -15,6 +15,7 @@
 
 ## Later
 
+- Regional market briefings (Phase 5)
 - Verifiable signal provenance
 - Agent-assisted research playbooks
 - Governance and ecosystem intelligence modules
