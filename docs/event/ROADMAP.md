@@ -1,5 +1,7 @@
 # Roadmap
 
+The [official website roadmap](https://aitraceroot.com/#roadmap) is available in English.
+
 ## Now
 
 - Stabilize unified research terminal
