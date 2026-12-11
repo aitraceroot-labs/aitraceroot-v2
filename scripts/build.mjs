@@ -58,5 +58,11 @@ const cacheName=`aitraceroot-v2-${jsHash}`;
 const shell=['/v2/','/v2/manifest.webmanifest','/v2/favicon.svg',publicPath(cssEntries.tokens),publicPath(cssEntries.app),publicPath(entryPath)];
 const sw=`const CACHE=${JSON.stringify(cacheName)};const SHELL=${JSON.stringify(shell)};self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>Promise.allSettled(SHELL.map(url=>cache.add(url)))).then(()=>self.skipWaiting())));self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));self.addEventListener('fetch',event=>{const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.pathname.endsWith('/client-settings.js')||url.pathname.startsWith('/api/')||url.pathname.startsWith('/auth/api/'))return;if(request.mode==='navigate'){event.respondWith(fetch(request).catch(()=>caches.match('/v2/offline.html').then(hit=>hit||Response.error())));return}const immutable=/\\.[A-Z0-9_-]{8,}\\.(?:js|css)$/i.test(url.pathname);event.respondWith((immutable?caches.match(request).then(hit=>hit||fetch(request)):fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy))}return response}).catch(()=>caches.match(request))));});`;
 await writeFile(path.join(DIST_ROOT,'sw.js'),sw,'utf8');
+const previewDir = path.join(ROOT, 'dist', 'v3');
+await mkdir(previewDir, {recursive: true});
+for (const file of ['index.html', 'preview.js']) {
+  await cp(path.join(ROOT, 'webroot', 'v3', file), path.join(previewDir, file));
+}
+console.log(`V3 preview created at ${previewDir}`);
 console.log(`Production build created at ${DIST_ROOT}`);
 console.log(`Protected first-party entry: ${path.basename(entryPath)}`);

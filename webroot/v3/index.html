@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AITRACEROOT V3 · Strategy library</title>
+  <style>
+    :root { color-scheme: dark; font: 100%/1.55 system-ui, sans-serif; color: #e4ebef; background: #0d151a; }
+    body { max-width: 64rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 3rem) 4rem; }
+    header, nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    header { justify-content: space-between; border-bottom: 1px solid #40515b; padding: .75rem 0; }
+    a { color: #a6e6db; }
+    h1 { font-size: clamp(2rem, 5vw, 3.3rem); margin-bottom: 0; }
+    select { font: inherit; padding: .4rem; max-width: 100%; }
+    section { margin-top: 2rem; }
+    ul { padding: 0; list-style: none; }
+    li { padding: .65rem 0; border-bottom: 1px solid #34444d; }
+    small { display: block; color: #b3c8ce; }
+    .plans { display: grid; grid-template-columns: 1.1fr 1fr; border: 1px solid #40515b; border-radius: .75rem; overflow: hidden; }
+    .plans article { padding: clamp(1rem, 3vw, 2rem); background: #122028; }
+    .plans article:first-child { background: #163031; }
+    .plans h3 { margin: 0 0 .75rem; }
+    .plans dl, .plans ul { margin: 0; }
+    .plans dt { font-weight: 650; color: #a6e6db; }
+    .plans dd { margin: 0 0 .75rem; }
+    .plans li { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+    .plans li strong { font-size: 1.6rem; }
+    @media (max-width: 700px) { .plans { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header><strong>AITRACEROOT V3</strong><nav aria-label="Sections"><a href="#library">Strategy library</a><a href="#backtest">Backtest selector</a><a href="#plans">Membership plans</a><a href="#research">Research agent</a></nav></header>
+  <main>
+    <section id="library">
+      <h1>Strategy library</h1>
+      <p>Browse descriptions of three free strategies and five in-house member studies.</p>
+      <label>Show <select id="access"><option value="all">All strategies</option><option value="free">Free</option><option value="member">Member</option></select></label>
+      <ul id="catalog">
+        <li data-tier="free" data-key="a" data-strategy="range-pulse"><strong>A · Range breakout</strong><small>Free · Range expansion</small></li>
+        <li data-tier="free" data-key="b" data-strategy="trend-vector"><strong>B · Trend following</strong><small>Free · Trend direction</small></li>
+        <li data-tier="free" data-key="c" data-strategy="band-return"><strong>C · Band re-entry</strong><small>Free · Return to range</small></li>
+        <li data-tier="member">Market structure breaks and order blocks<small>Member · Price structure</small></li>
+        <li data-tier="member">Multi-factor momentum<small>Member · Momentum agreement</small></li>
+        <li data-tier="member">Fair value gaps<small>Member · Price imbalance</small></li>
+        <li data-tier="member">Multi-timeframe trends<small>Member · Trend alignment</small></li>
+        <li data-tier="member">Adaptive trend tracking<small>Member · Trend reversals</small></li>
+      </ul>
+      <output id="count" aria-live="polite">8 strategies</output>
+    </section>
+    <section id="backtest">
+      <h2>Backtest selector</h2>
+      <label>Guest backtest <select id="strategy" aria-describedby="backtest-access"></select></label>
+      <p id="selection" aria-live="polite"></p>
+      <a id="open-chart" hidden>Open chart in the terminal</a>
+      <details>
+        <summary>Who can open a member chart?</summary>
+        <p id="backtest-access">Sign in to the hosted terminal with an active paid or gifted subscription, the highest NFT membership tier, or an active allowlist entry. The verified wallet then has all eight studies in its backtest menu.</p>
+      </details>
+    </section>
+    <section id="plans">
+      <h2>Membership plans</h2>
+      <div class="plans">
+        <article>
+          <h3>Included with every plan</h3>
+          <dl>
+            <dt>Strategy library</dt><dd>Use all five in-house studies and new member studies as they arrive.</dd>
+            <dt>Member charts</dt><dd>Explore signals across supported markets and timeframes. Viewing studies uses zero credits.</dd>
+            <dt>Monthly credits</dt><dd>Receive 3,000 credits per subscription month. Unused monthly credits expire.</dd>
+            <dt>Chat allowance</dt><dd>Run at least 30 daily research analyses without spending monthly credits.</dd>
+          </dl>
+        </article>
+        <article>
+          <h3>Membership terms</h3>
+          <ul>
+            <li>Monthly <span><strong>14.9</strong> USDT</span></li>
+            <li>Quarterly <span><strong>39.9</strong> USDT</span></li>
+            <li>Annual <span><strong>149</strong> USDT</span></li>
+          </ul>
+          <p>Purchase in the hosted Account Center using your verified wallet. Access activates when your one-time payment is confirmed.</p>
+        </article>
+      </div>
+    </section>
+    <section id="research">
+      <h2>Research agent</h2>
+      <p>Explore crypto and US equity markets in <a href="https://aitraceroot.pro/v3/chat">AI Chat</a>, or connect a compatible AI client to the same research tools.</p>
+      <p><a href="https://agent.aitraceroot.pro/">Open the MCP connection guide</a></p>
+    </section>
+  </main>
+  <script src="./preview.js" defer></script>
+</body>
+</html>
